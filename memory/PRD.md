@@ -72,6 +72,17 @@ CDiscount, Maison, Leroy Merlin, Mano Mano (was MONECHELLE), PinkConnect Veepee 
 2. Returns CSV export and Loss Makers CSV export.
 3. Amazon Delivery: per-week aggregation toggle + CSV export.
 
+### Iteration 8 (2026-02 fork, continued)
+- **VAT math corrected app-wide**: VAT is now treated as INCLUDED in TTC — `VAT = TTC × rate / (100 + rate)`, `HT = TTC / (1 + rate/100)`. Replaces the previous `TTC × rate / 100` on every endpoint. Example per user: TTC €29.50 at 20% now returns HT €24.58 / VAT €4.92 (was wrongly €23.60 / €5.90).
+- **Margin % denominator = HT (ex-VAT)**: every page (`/summary`, `/top-skus`, `/profit-loss`, `/loss-makers`) now divides margin by `total_revenue_ht_eur`, not TTC. VAT is a pass-through, not seller revenue.
+- **Commission base = Gross Revenue + Customer Shipping**: `(line_total + shipping_cost) × rate / 100` everywhere. Verified €100 + €10 ship × 15 % = €16.50 (was €15.00).
+- **ChannelEngine Kaufland EUR fix**: `parse_channelengine` now hardcodes `currency = "EUR"` because CE always ships EUR values regardless of the original marketplace currency (CZK, PLN). Added a one-shot startup migration (`ce_eur_fix_v1` flag in `db.settings`) that rewrites every existing CE row so `line_total_eur = line_total` and `shipping_cost_eur = shipping_cost` — zero clicks required.
+- **Loss Makers UI**: `Avg Price` → `Orig Price` (now per-unit HT value with TTC tooltip). `+Op / +Ship / +Comm / +VAT` → `-Op / -Ship / -Comm / -VAT`, headers rendered red (#FF2A2A). Added `Orders` column *before* `Units`.
+- **Product Performance UI**: Revenue column split into three — `Gross Revenue | Customer Ship | Total Revenue`. Excel export updated with the three columns.
+- **P&L UI**: `Orders` row inserted *before* `Total Revenue`. Margin % total now computed against HT total.
+- **Suggested-price formula** now includes VAT: solves for TTC price such that `(HT − fixed − commission%×P) / HT ≥ target%` where `HT = P / (1 + vat/100)`. Verified: fixed €10, commission 15 %, VAT 20 %, target 10 % → TTC €16.67.
+- Verified by iter 14: 10/10 pytest cases pass, all three UI changes confirmed by data-testid + computed colour, CE EUR migration round-trip verified by seeding a CZK order with wrong EUR value then restarting.
+
 ### Iteration 7 (2026-02 fork)
 - **Numeric-filter root-cause fix** (Products.jsx): the inline `<Col/>` component was giving each `<th>` a new function identity on every render, so React remounted the input on every keystroke — killing focus and making the "Margin < 0" filter appear broken. Replaced with a stable `renderCol()` helper that returns JSX. Tightened `hasFilter` / `activeFilterCount` truthy checks so `max="0"` is honored, and added Enter/Escape keyboard close.
 - **CSS clipping fix**: `table.dense.products-tight th, td { overflow: hidden }` was clipping the absolutely-positioned filter popover so the Clear/Close footer was unreachable by mouse. Split into `td { overflow: hidden }` and `th { overflow: visible }` in `/app/frontend/src/App.css`.

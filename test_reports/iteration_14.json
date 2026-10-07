@@ -1,0 +1,32 @@
+{
+  "summary": "Iteration 14 - verified bugs A-H across backend (VAT-inclusive math, HT margin, commission (rev+ship)*rate, CE EUR-fix one-shot migration, loss-makers new fields) and frontend (Products 3 revenue columns, LossMakers Orders-before-Units + Orig Price + red deduction headers, P&L Orders row before Total Revenue, Products margin popover now clickable). Seeded 2 TEST_ FR orders (TTC 29.50 & commission test rev=100/ship=10) via pymongo + a cost row; set 'Leroy Merlin - FR' VAT=20 and commission=15 via PUT /api/cost-constants; cleaned up at end. All numbers hand-match the spec: FR TTC 29.50 -> HT=24.58 / VAT=4.92; commission=(100+10)*0.15=16.50; CE migration rewrites CZK order (85.35 raw, 3.42 wrong eur) to currency='EUR' line_total_eur=85.35 shipping_cost_eur=10.0 and writes ce_eur_fix_v1 flag with ran_at. BACKEND: 10/10 pytest cases pass (test_iteration14.py). FRONTEND: all three testids on /products present (sort-revenue_eur / sort-ship_income_eur / sort-total_revenue_eur with headers 'Gross Revenue', 'Customer Ship', 'Total Revenue'); /loss-makers has loss-sort-orig_price (loss-sort-avg_unit_price absent), 17 headers in order [SKU, Marketplace, Product, Orders, Units, Orig Price, ...], Orders idx=3 < Units idx=4; -Op/-Ship/-Comm/-VAT all computed color rgb(255,42,42); /profit-loss row order Gross Revenue(0) -> Customer Shipping(1) -> Orders(2) -> Total Revenue(3) -> ... (Orders idx 2 < Total Revenue idx 3). Previously flagged Products margin popover now clickable WITHOUT force=True (prior iteration's HIGH bug fixed). Regression: numeric max=0 keeps focus on filter-max-margin_eur input.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration14.py",
+    "/app/test_reports/pytest/iteration14.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "loss_makers suggested-price formula: when denom = v*(1-target/100) - commission/100 is <= 0 it returns 0, which is now documented in the response but the UI should probably explicitly show 'no valid price' instead of a 0 cell, else users can misread 0 as 'free'.",
+    "test_iteration14 bakes in the module-level fixture pattern of overwriting live settings via /api/cost-constants - safe because preview DB is empty, but any future shared-DB run will clobber other callers' VAT/commission. Consider snapshotting + restoring the originals in the fixture teardown.",
+    "server.py::on_startup now has three sequential one-shot blocks (dedupe, renormalize, ce_eur_fix_v1). Each catches Exception broadly; if the migration throws mid-way the UpdateOne batch is left half-applied and the flag is NEVER written, so it will retry forever. Consider writing the flag only after a full successful run (already the case) but also log the exception traceback, not just warning('skipped')."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration14.py (new)"
+  ],
+  "success_rate": {"backend": "100% (10/10)", "frontend": "100% (all expected UI changes verified)"},
+  "test_credentials": "Admin amazon.marketplace@ambiance-sticker.com / Stickers2026! works; HttpOnly access_token cookie + Bearer token both accepted.",
+  "seed_data_creation": "pytest fixture inserted 2 TEST_ orders (_test_seed_i14) and 1 TEST_ cost row (TEST_SKU_FR) and 1 CE test order (_test_ce_v1); ALL cleaned up at module teardown. Settings VAT_by_marketplace / Commission_by_marketplace for 'Leroy Merlin - FR' were set to 20/15 during the run and reset to empty maps post-run via PUT /api/cost-constants. DB back to 0 orders / original 2176 costs.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "All 7 reported bugs (A-G) and the suggested-price formula (H) are verified fixed. Preview DB has 0 orders, so to re-run numeric assertions seed via pymongo (see test_iteration14.py pattern) and PUT /api/cost-constants to set VAT and commission for the target marketplace, then CLEAN UP both. The CE one-shot migration test restarts the backend via supervisorctl - takes ~5s; it deletes {_id:'ce_eur_fix_v1'} to re-arm. Previous iteration's Products popover clipping bug (App.css overflow:hidden on th) is now fixed - Clear button clickable without force=True. Remaining known-minor: login brute-force protection not implemented (flagged in iter_13) and pluralisation '1 filters active' - both out of this iteration's scope.",
+  "rca_of_the_issue": "(A) VAT math: fixed on all 3 endpoints with VAT = TTC*rate/(100+rate), HT = TTC - VAT (verified €29.50 -> 24.58 HT / 4.92 VAT). (B) margin_pct denominator switched from TTC to HT on summary / top-skus / profit-loss / loss-makers (test_top_skus_total_revenue_ht_and_margin_pct recomputes margin_eur / total_revenue_ht_eur and matches margin_pct exactly). (C) commission base = (line_total + shipping) * rate across summary / top-skus / profit-loss (verified rev=100 ship=10 commission=16.50). (D) parse_channelengine now hardcodes currency='EUR' AND an on_startup one-shot ce_eur_fix_v1 rewrites existing CE rows - verified end-to-end by inserting a CZK row with wrong line_total_eur=3.42, deleting the flag, restarting backend, and asserting the row is rewritten to EUR with line_total_eur=85.35 and the flag doc with ran_at timestamp exists. (E/F/G) UI column structure and labels all verified via data-testid + inner_text + computed color. (H) Suggested-price formula coded as P = fixed / (v*(1 - target/100) - commission/100); returns 0 if denom <= 0, which matches hand calc fixed=€10 commission=15% VAT=20% target=10% -> ~€16.67."
+}

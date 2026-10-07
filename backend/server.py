@@ -159,7 +159,7 @@ async def on_startup():
             if fixed:
                 logger.info("ChannelEngine EUR fix: rewrote %d orders to use EUR directly", fixed)
     except Exception as e:
-        logger.warning("ChannelEngine EUR fix skipped: %s", e)
+        logger.exception("ChannelEngine EUR fix skipped: %s", e)
 
 
 @app.on_event("shutdown")
