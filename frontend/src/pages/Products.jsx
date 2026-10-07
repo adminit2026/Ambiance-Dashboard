@@ -7,7 +7,7 @@ import { useT } from "@/lib/i18n";
 import { Filter, X, Download } from "lucide-react";
 import { toast } from "sonner";
 
-const NUM_COLS = ["units", "orders", "revenue_eur", "vat_eur", "cogs_eur", "operational_eur", "production_shipping_eur", "commission_eur", "margin_eur", "margin_pct"];
+const NUM_COLS = ["units", "orders", "revenue_eur", "ship_income_eur", "total_revenue_eur", "vat_eur", "cogs_eur", "operational_eur", "production_shipping_eur", "commission_eur", "margin_eur", "margin_pct"];
 const TEXT_COLS = ["sku", "product_name"];
 
 // "Stock items" toggle is now global via FiltersBar (stock_only=true query param).
@@ -228,7 +228,9 @@ export default function Products() {
                 {renderCol("product_name", t("products.col_product"), "left", "text")}
                 {renderCol("units", t("products.col_units"), "right", "num")}
                 {renderCol("orders", t("products.col_orders"), "right", "num")}
-                {renderCol("revenue_eur", t("products.col_revenue"), "right", "num")}
+                {renderCol("revenue_eur", "Gross Revenue", "right", "num")}
+                {renderCol("ship_income_eur", "Customer Ship", "right", "num")}
+                {renderCol("total_revenue_eur", "Total Revenue", "right", "num")}
                 {renderCol("vat_eur", "VAT", "right", "num")}
                 {renderCol("cogs_eur", t("products.col_cogs"), "right", "num")}
                 {renderCol("operational_eur", "Op", "right", "num")}
@@ -240,10 +242,10 @@ export default function Products() {
             </thead>
             <tbody>
               {loading && (
-                <tr><td colSpan={12} className="text-center text-[#5E636E] py-12">{t("common.loading")}</td></tr>
+                <tr><td colSpan={14} className="text-center text-[#5E636E] py-12">{t("common.loading")}</td></tr>
               )}
               {!loading && filtered.length === 0 && (
-                <tr><td colSpan={12} className="text-center text-[#5E636E] py-12">{t("products.empty")}</td></tr>
+                <tr><td colSpan={14} className="text-center text-[#5E636E] py-12">{t("products.empty")}</td></tr>
               )}
               {!loading && filtered.map((r) => (
                 <tr key={r.sku} data-testid={`product-row-${r.sku}`}>
@@ -252,6 +254,8 @@ export default function Products() {
                   <td className="text-right font-mono-num">{fmtNum(r.units)}</td>
                   <td className="text-right font-mono-num">{fmtNum(r.orders)}</td>
                   <td className="text-right font-mono-num">{fmtEur(r.revenue_eur)}</td>
+                  <td className="text-right font-mono-num text-[#5E636E]">{fmtEur(r.ship_income_eur || 0)}</td>
+                  <td className="text-right font-mono-num font-semibold">{fmtEur(r.total_revenue_eur || (r.revenue_eur + (r.ship_income_eur || 0)))}</td>
                   <td className="text-right font-mono-num text-[#5E636E]" title={r.vat_pct ? `${r.vat_pct}% avg — from Settings` : "No VAT rate set for this SKU's marketplaces"}>{fmtEur(r.vat_eur || 0)}</td>
                   <td className="text-right font-mono-num text-[#5E636E]" title={r.has_cost ? "" : "Upload production cost for this SKU in Uploads"}>
                     {fmtEur(r.cogs_eur || 0)}

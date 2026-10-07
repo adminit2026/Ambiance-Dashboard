@@ -453,7 +453,13 @@ def parse_channelengine(content: bytes) -> List[dict]:
         line_total = parse_number(r.get("Line.LineTotalInclVat") or r.get("Line.LineTotalExclVat"))
         shipping = parse_number(r.get("Order.ShippingCostsInclVat") or r.get("Order.ShippingCostsExclVat"))
         vat = parse_number(r.get("Line.LineVat"))
-        currency = (r.get("Order.CurrencyCode") or "EUR").strip() or "EUR"
+        # ChannelEngine's Line.* and Order.ShippingCosts* monetary fields are ALWAYS
+        # delivered in EUR, even for marketplaces whose native currency is non-EUR
+        # (Kaufland CZK/PLN, BOL.COM EUR, etc.). Order.CurrencyCode reports the
+        # ORIGINAL marketplace currency, which would wrongly re-trigger FX if we
+        # trusted it. Hardcode EUR so no second conversion happens downstream.
+        currency = "EUR"
+        source_currency = (r.get("Order.CurrencyCode") or "EUR").strip() or "EUR"
         status = (r.get("Order.Status") or "").strip()
         country = (r.get("ShippingAddress.CountryIso") or r.get("BillingAddress.CountryIso") or "").strip()
         city = (r.get("ShippingAddress.City") or r.get("BillingAddress.City") or "").strip()
@@ -473,6 +479,7 @@ def parse_channelengine(content: bytes) -> List[dict]:
             "shipping_cost": shipping,
             "vat": vat,
             "currency": currency,
+            "source_currency": source_currency,
             "order_date": order_date,
             "status": status,
             "country": country,

@@ -6,17 +6,19 @@ import { fmtEur, fmtEurExact, fmtNum, colorFor } from "@/lib/format";
 import { AlertTriangle, Filter, X } from "lucide-react";
 
 // Column config used both for sorting/filtering and column visibility.
+// Columns prefixed with "deduction": true render the header in red with a leading "−".
 const ALL_COLS = [
   { key: "sku",                 label: "SKU",              type: "text",  align: "left",  always: true },
   { key: "marketplace",         label: "Marketplace",      type: "text",  align: "left",  always: true },
   { key: "product_name",        label: "Product",          type: "text",  align: "left" },
+  { key: "orders",              label: "Orders",           type: "num",   align: "right" },
   { key: "units",               label: "Units",            type: "num",   align: "right" },
-  { key: "avg_unit_price",      label: "Avg Price",        type: "num",   align: "right" },
+  { key: "orig_price",          label: "Orig Price",       type: "num",   align: "right" },
   { key: "production_cost",     label: "Prod Cost",        type: "num",   align: "right" },
-  { key: "operational_cost",    label: "+Op",              type: "num",   align: "right" },
-  { key: "production_shipping", label: "+Ship",            type: "num",   align: "right" },
-  { key: "commission_per_unit", label: "+Comm",            type: "num",   align: "right" },
-  { key: "vat_per_unit",        label: "+VAT",             type: "num",   align: "right" },
+  { key: "operational_cost",    label: "−Op",              type: "num",   align: "right", deduction: true },
+  { key: "production_shipping", label: "−Ship",            type: "num",   align: "right", deduction: true },
+  { key: "commission_per_unit", label: "−Comm",            type: "num",   align: "right", deduction: true },
+  { key: "vat_per_unit",        label: "−VAT",             type: "num",   align: "right", deduction: true },
   { key: "total_cost_per_unit", label: "Total Cost",       type: "num",   align: "right" },
   { key: "net_per_unit",        label: "Net / unit",       type: "num",   align: "right" },
   { key: "margin_pct",          label: "Margin %",         type: "num",   align: "right" },
@@ -102,16 +104,17 @@ export default function LossMakers() {
   // renderCol MUST NOT be a component (<Col/>) — that gives it a new identity
   // every render and remounts the <th>, killing input focus after each keystroke.
   const renderCol = (meta) => {
-    const { key: col, label, align, type } = meta;
+    const { key: col, label, align, type, deduction } = meta;
     const f = colFilters[col];
     const hasFilter = type === "text"
       ? (typeof f === "string" && f !== "")
       : !!(f && ((f.min !== undefined && f.min !== "") || (f.max !== undefined && f.max !== "")));
     const isOpen = openFilter === col;
+    const labelColor = deduction ? "text-[#FF2A2A]" : "";
     return (
       <th key={col} className={align === "right" ? "text-right relative" : "relative"}>
         <div className={`flex items-center gap-1 ${align === "right" ? "justify-end" : ""}`}>
-          <button onClick={() => toggleSort(col)} className="hover:text-[#111215] transition-colors" data-testid={`loss-sort-${col}`}>
+          <button onClick={() => toggleSort(col)} className={`hover:text-[#111215] transition-colors ${labelColor}`} data-testid={`loss-sort-${col}`}>
             {label}
             {sortKey === col && <span className="text-[#0055FF] ml-1">{sortDir === "asc" ? "▲" : "▼"}</span>}
           </button>
@@ -181,8 +184,9 @@ export default function LossMakers() {
       case "sku": return <td key={colKey} className="font-mono-num font-medium">{r.sku}</td>;
       case "marketplace": return <td key={colKey}><span className="pill" style={{ background: colorFor(r.marketplace), color: "white", borderColor: "transparent" }}>{r.marketplace}</span></td>;
       case "product_name": return <td key={colKey} className="max-w-[260px] truncate text-[#5E636E]" title={r.product_name}>{r.product_name || "—"}</td>;
+      case "orders": return <td key={colKey} className="text-right font-mono-num">{fmtNum(r.orders)}</td>;
       case "units": return <td key={colKey} className="text-right font-mono-num">{fmtNum(r.units)}</td>;
-      case "avg_unit_price": return <td key={colKey} className="text-right font-mono-num">{fmtEurExact(r.avg_unit_price)}</td>;
+      case "orig_price": return <td key={colKey} className="text-right font-mono-num" title={r.price_ttc ? `TTC: ${fmtEurExact(r.price_ttc)} · VAT ${r.vat_pct}%` : ""}>{fmtEurExact(r.orig_price ?? r.avg_unit_price)}</td>;
       case "production_cost": return <td key={colKey} className="text-right font-mono-num text-[#5E636E]">{fmtEurExact(r.production_cost)}</td>;
       case "operational_cost": return <td key={colKey} className="text-right font-mono-num text-[#5E636E]">{fmtEurExact(r.operational_cost)}</td>;
       case "production_shipping": return <td key={colKey} className="text-right font-mono-num text-[#5E636E]">{fmtEurExact(r.production_shipping)}</td>;

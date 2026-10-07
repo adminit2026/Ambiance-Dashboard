@@ -122,6 +122,45 @@ async def on_startup():
     except Exception as e:
         logger.warning("Startup renormalize skipped: %s", e)
 
+    # One-time fix: ChannelEngine already delivers monetary values in EUR,
+    # but older imports trusted Order.CurrencyCode (CZK/PLN for Kaufland etc.)
+    # which triggered a second FX conversion. Rewrite every CE order so that
+    # currency=EUR and *_eur fields equal their raw EUR counterparts.
+    # Guarded by a one-shot settings flag so this only runs once per deployment.
+    try:
+        flag = await db.settings.find_one({"_id": "ce_eur_fix_v1"})
+        if not flag:
+            from pymongo import UpdateOne
+            bulk = []
+            fixed = 0
+            async for o in db.orders.find(
+                {"source": "channelengine"},
+                {"_id": 1, "line_total": 1, "shipping_cost": 1, "currency": 1},
+            ):
+                upd = {
+                    "currency": "EUR",
+                    "line_total_eur": float(o.get("line_total") or 0),
+                    "shipping_cost_eur": float(o.get("shipping_cost") or 0),
+                }
+                if o.get("currency") != "EUR":
+                    upd["source_currency"] = o.get("currency")
+                bulk.append(UpdateOne({"_id": o["_id"]}, {"$set": upd}))
+                fixed += 1
+                if len(bulk) >= 500:
+                    await db.orders.bulk_write(bulk, ordered=False)
+                    bulk = []
+            if bulk:
+                await db.orders.bulk_write(bulk, ordered=False)
+            await db.settings.update_one(
+                {"_id": "ce_eur_fix_v1"},
+                {"$set": {"ran_at": datetime.now(timezone.utc).isoformat(), "rows_fixed": fixed}},
+                upsert=True,
+            )
+            if fixed:
+                logger.info("ChannelEngine EUR fix: rewrote %d orders to use EUR directly", fixed)
+    except Exception as e:
+        logger.warning("ChannelEngine EUR fix skipped: %s", e)
+
 
 @app.on_event("shutdown")
 async def on_shutdown():

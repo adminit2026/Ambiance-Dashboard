@@ -56,16 +56,19 @@ async def dashboard_summary(
     costs_map: Dict[str, dict] = {c["sku"]: c async for c in db.costs.find({}, {"_id": 0, "sku": 1, "cost_per_unit": 1, "shipping_cost": 1, "currency": 1})}
     cogs = 0.0
     commission_total = 0.0
-    async for o in db.orders.find(match, {"sku": 1, "quantity": 1, "marketplace": 1, "line_total_eur": 1}):
+    async for o in db.orders.find(match, {"sku": 1, "quantity": 1, "marketplace": 1, "line_total_eur": 1, "shipping_cost_eur": 1}):
         qty = int(o.get("quantity") or 0)
         mk = o.get("marketplace", "")
         line_rev = float(o.get("line_total_eur") or 0)
+        line_ship = float(o.get("shipping_cost_eur") or 0)
         c = resolve_cost(o.get("sku"), costs_map)
         if c:
             cogs += to_eur((c["cost_per_unit"] + c.get("shipping_cost", 0)) * qty, c.get("currency", "EUR"), rates)
-        commission_total += line_rev * float(mk_commission.get(mk, 0)) / 100.0
-    # VAT = flat percentage of Total Revenue (rev + shipping income) per marketplace,
-    # ALWAYS from Settings (ignore file values). Formula: total_rev_mk × rate / 100.
+        # Commission base = Gross Revenue + Customer Shipping (income) per marketplace rate.
+        commission_total += (line_rev + line_ship) * float(mk_commission.get(mk, 0)) / 100.0
+    # VAT is INCLUDED in TTC. For a marketplace with rate r%, the VAT portion of a
+    # TTC amount is: VAT = TTC − TTC/(1+r/100) = TTC × r / (100+r).
+    # HT (ex-VAT) = TTC − VAT = TTC / (1+r/100).
     vat_pipe = [
         {"$match": match} if match else {"$match": {}},
         {"$group": {"_id": "$marketplace",
@@ -73,12 +76,17 @@ async def dashboard_summary(
                     "ship": {"$sum": "$shipping_cost_eur"}}},
     ]
     vat_total = 0.0
+    ht_total = 0.0  # Total Revenue excluding VAT — used as margin % denominator.
     async for row in db.orders.aggregate(vat_pipe):
         mk = row["_id"] or ""
         rate = float(mk_vat.get(mk, 0))
+        total_rev_mk = float(row.get("rev") or 0) + float(row.get("ship") or 0)
         if rate > 0:
-            total_rev_mk = float(row.get("rev") or 0) + float(row.get("ship") or 0)
-            vat_total += total_rev_mk * rate / 100.0
+            vat_mk = total_rev_mk * rate / (100.0 + rate)
+            vat_total += vat_mk
+            ht_total += total_rev_mk - vat_mk
+        else:
+            ht_total += total_rev_mk
     # Production shipping AND operational cost are billed PER ORDER. Count distinct
     # orders per marketplace once and multiply both totals. Exclude ADDON_SKUS
     # (e.g. AMB-raclette, AMB-rack) from the pipeline — they piggyback on a real
@@ -105,12 +113,15 @@ async def dashboard_summary(
     total_revenue = revenue + shipping
     total_costs = vat_total + cogs + operational_total + prod_shipping_total + commission_total
     margin = total_revenue - total_costs
-    margin_pct = (margin / total_revenue * 100) if total_revenue else 0
+    # Margin % is measured against HT (ex-VAT) revenue, not TTC — because VAT
+    # is a pass-through, not seller revenue.
+    margin_pct = (margin / ht_total * 100) if ht_total else 0
     return {
         "revenue_eur": round(revenue, 2),
         "shipping_eur": round(shipping, 2),
         "shipping_income_eur": round(shipping, 2),
         "total_revenue_eur": round(total_revenue, 2),
+        "total_revenue_ht_eur": round(ht_total, 2),
         "orders": orders_count,
         "units": units,
         "lines": lines,
@@ -534,9 +545,12 @@ async def top_skus(
         d["orders_by_mk"].setdefault(mk, set()).add(o.get("order_id"))
         d["revenue"] += rev
         d["ship_income"] += ship
-        d["commission"] += float(mk_commission.get(mk, 0)) / 100.0 * rev
-        # VAT per line = (line_rev + ship) × rate[mk] / 100.
-        d["vat"] += (rev + ship) * float(mk_vat.get(mk, 0)) / 100.0
+        # Commission base = Gross Revenue + Customer Shipping (income) per marketplace rate.
+        d["commission"] += float(mk_commission.get(mk, 0)) / 100.0 * (rev + ship)
+        # VAT is INCLUDED in TTC: VAT = TTC × rate / (100+rate), where TTC = rev+ship.
+        rate_v = float(mk_vat.get(mk, 0))
+        if rate_v > 0:
+            d["vat"] += (rev + ship) * rate_v / (100.0 + rate_v)
         if not d["product_name"] and o.get("product_name"):
             d["product_name"] = o.get("product_name")
 
@@ -572,12 +586,13 @@ async def top_skus(
                 rates,
             )
         total_revenue = d["revenue"] + d["ship_income"]
-        # Effective per-SKU VAT rate = accumulated VAT / total revenue (weighted avg
-        # across marketplaces where this SKU sold).
-        eff_vat_pct = (d["vat"] / total_revenue * 100.0) if total_revenue else 0.0
+        total_revenue_ht = total_revenue - d["vat"]
+        # Effective per-SKU VAT rate = VAT / HT (how much VAT is added on top of HT).
+        eff_vat_pct = (d["vat"] / total_revenue_ht * 100.0) if total_revenue_ht else 0.0
         deductions = d["vat"] + cogs + d["operational"] + d["prod_shipping"] + d["commission"]
         margin = total_revenue - deductions
-        margin_pct = (margin / total_revenue * 100) if total_revenue else 0
+        # Margin % measured against HT (ex-VAT) revenue — VAT is a pass-through.
+        margin_pct = (margin / total_revenue_ht * 100) if total_revenue_ht else 0
         out.append({
             "sku": sku_id,
             "product_name": d["product_name"],
@@ -586,6 +601,7 @@ async def top_skus(
             "revenue_eur": round(d["revenue"], 2),
             "ship_income_eur": round(d["ship_income"], 2),
             "total_revenue_eur": round(total_revenue, 2),
+            "total_revenue_ht_eur": round(total_revenue_ht, 2),
             "vat_eur": round(d["vat"], 2),
             "vat_pct": round(eff_vat_pct, 2),
             "cogs_eur": round(cogs, 2),
@@ -710,13 +726,13 @@ async def profit_loss(
         op_total = op_cost * orders_count
         # Production shipping is billed PER ORDER (fixed per shipment), not per unit
         prod_ship = float(mk_shipping.get(mk, 0)) * orders_count
-        # Commission is computed on gross revenue (line totals), not on shipping income
-        commission_eur = float(mk_commission.get(mk, 0)) / 100.0 * rev
-        # VAT ALWAYS from Settings — flat percentage of Total Revenue
-        # (Gross Revenue + Customer Shipping), per user's business rule.
-        vat_rate = float(mk_vat.get(mk, 0))
         total_revenue = rev + ship_income
-        vat_eur = total_revenue * vat_rate / 100.0
+        # Commission base = Gross Revenue + Customer Shipping (income).
+        commission_eur = float(mk_commission.get(mk, 0)) / 100.0 * total_revenue
+        # VAT is INCLUDED in TTC — use VAT = TTC × rate / (100+rate).
+        vat_rate = float(mk_vat.get(mk, 0))
+        vat_eur = (total_revenue * vat_rate / (100.0 + vat_rate)) if vat_rate > 0 else 0.0
+        total_revenue_ht = total_revenue - vat_eur
         # Margin = Total Revenue − VAT − COGS − Operational − Production Shipping − Commission
         net = total_revenue - vat_eur - cogs - op_total - prod_ship - commission_eur
         out.append({
@@ -724,6 +740,7 @@ async def profit_loss(
             "revenue_eur": round(rev, 2),
             "shipping_income_eur": round(ship_income, 2),
             "total_revenue_eur": round(total_revenue, 2),
+            "total_revenue_ht_eur": round(total_revenue_ht, 2),
             "cogs_eur": round(cogs, 2),
             "shipping_eur": round(ship_income, 2),  # kept for backward compat
             "operational_eur": round(op_total, 2),
@@ -733,7 +750,8 @@ async def profit_loss(
             "vat_eur": round(vat_eur, 2),
             "vat_pct": vat_rate,
             "net_profit_eur": round(net, 2),
-            "margin_pct": round((net / total_revenue * 100) if total_revenue else 0, 2),
+            # Margin % against HT (ex-VAT) — VAT is a pass-through.
+            "margin_pct": round((net / total_revenue_ht * 100) if total_revenue_ht else 0, 2),
             "units": units,
             "orders": orders_count,
         })

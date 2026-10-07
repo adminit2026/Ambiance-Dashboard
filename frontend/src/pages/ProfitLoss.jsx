@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import PageHeader from "@/components/PageHeader";
 import FiltersBar, { useFilters } from "@/components/FiltersBar";
 import api from "@/lib/api";
-import { fmtEur, fmtPct } from "@/lib/format";
+import { fmtEur, fmtPct, fmtNum } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 
 export default function ProfitLoss() {
@@ -17,9 +17,11 @@ export default function ProfitLoss() {
 
   const total = rows.reduce(
     (acc, r) => ({
+      orders: acc.orders + (r.orders || 0),
       revenue: acc.revenue + r.revenue_eur,
       shipping_income: acc.shipping_income + (r.shipping_income_eur || r.shipping_eur || 0),
       total_revenue: acc.total_revenue + (r.total_revenue_eur || r.revenue_eur),
+      total_revenue_ht: acc.total_revenue_ht + (r.total_revenue_ht_eur || r.total_revenue_eur || r.revenue_eur),
       cogs: acc.cogs + r.cogs_eur,
       operational: acc.operational + (r.operational_eur || 0),
       prod_shipping: acc.prod_shipping + (r.production_shipping_eur || 0),
@@ -27,7 +29,7 @@ export default function ProfitLoss() {
       vat: acc.vat + (r.vat_eur || 0),
       net: acc.net + r.net_profit_eur,
     }),
-    { revenue: 0, shipping_income: 0, total_revenue: 0, cogs: 0, operational: 0, prod_shipping: 0, commission: 0, vat: 0, net: 0 }
+    { orders: 0, revenue: 0, shipping_income: 0, total_revenue: 0, total_revenue_ht: 0, cogs: 0, operational: 0, prod_shipping: 0, commission: 0, vat: 0, net: 0 }
   );
 
   return (
@@ -50,6 +52,7 @@ export default function ProfitLoss() {
             <tbody>
               <Row label={t("pnl.gross_revenue")} rows={rows} get={(r) => r.revenue_eur} totalVal={total.revenue} bold />
               <Row label={t("pnl.shipping_income")} rows={rows} get={(r) => (r.shipping_income_eur ?? r.shipping_eur ?? 0)} totalVal={total.shipping_income} />
+              <Row label="Orders" rows={rows} get={(r) => (r.orders || 0)} totalVal={total.orders} numeric />
               <Row label={t("pnl.total_revenue")} rows={rows} get={(r) => (r.total_revenue_eur ?? r.revenue_eur)} totalVal={total.total_revenue} bold />
               <Row label={t("pnl.vat")} rows={rows} get={(r) => -(r.vat_eur || 0)} totalVal={-total.vat} muted />
               <Row label={t("pnl.cogs")} rows={rows} get={(r) => -r.cogs_eur} totalVal={-total.cogs} muted />
@@ -58,7 +61,7 @@ export default function ProfitLoss() {
               <Row label={t("pnl.commission")} rows={rows} get={(r) => -(r.commission_eur || 0)} totalVal={-total.commission} muted />
               <tr><td colSpan={rows.length + 2} style={{ background: "#F7F7F8", height: 4, padding: 0 }} /></tr>
               <Row label={t("pnl.margin")} rows={rows} get={(r) => r.net_profit_eur} totalVal={total.net} bold accent />
-              <Row label={t("pnl.margin_pct")} rows={rows} get={(r) => r.margin_pct} totalVal={total.total_revenue ? (total.net / total.total_revenue) * 100 : 0} pct />
+              <Row label={t("pnl.margin_pct")} rows={rows} get={(r) => r.margin_pct} totalVal={total.total_revenue_ht ? (total.net / total.total_revenue_ht) * 100 : 0} pct />
             </tbody>
           </table>
         </div>
@@ -72,8 +75,8 @@ export default function ProfitLoss() {
   );
 }
 
-function Row({ label, rows, get, totalVal, bold, muted, accent, pct }) {
-  const fmt = (v) => (pct ? fmtPct(v) : fmtEur(v));
+function Row({ label, rows, get, totalVal, bold, muted, accent, pct, numeric }) {
+  const fmt = (v) => (pct ? fmtPct(v) : numeric ? fmtNum(v) : fmtEur(v));
   return (
     <tr>
       <td className={`${bold ? "font-semibold" : ""} ${muted ? "text-[#5E636E]" : ""}`}>{label}</td>

@@ -210,8 +210,15 @@ async def loss_makers(
         ship_income = d["ship_income"]
         if units == 0:
             continue
+        # Total Revenue is TTC (VAT-inclusive). Derive HT and VAT the correct way:
+        # VAT is included in TTC → VAT = TTC × rate / (100+rate); HT = TTC − VAT.
         total_revenue = revenue + ship_income
-        avg_price = total_revenue / units  # total-revenue-per-unit (matches top-skus grain)
+        vat_rate = float(mk_vat.get(mk, 0))
+        vat_total = (total_revenue * vat_rate / (100.0 + vat_rate)) if vat_rate > 0 else 0.0
+        total_revenue_ht = total_revenue - vat_total
+        avg_price_ht = total_revenue_ht / units  # Orig Price (ex-VAT) per unit
+        avg_price_ttc = total_revenue / units    # TTC per unit (for reference)
+        vat_per_unit = vat_total / units
 
         c = resolve_cost(sku, costs_map) or {}
         # COGS matches top_skus: (cost_per_unit + shipping_cost) × units × currency conv.
@@ -227,30 +234,38 @@ async def loss_makers(
         op_per_unit = op_total / units
 
         commission_rate = float(mk_commission.get(mk, 0))
-        commission_per_unit = commission_rate / 100.0 * (revenue / units)  # gross-only, per top_skus
+        # Commission base = Gross Revenue + Customer Shipping (income) — not price-only.
+        commission_total = commission_rate / 100.0 * total_revenue
+        commission_per_unit = commission_total / units
 
-        vat_rate = float(mk_vat.get(mk, 0))
-        vat_per_unit = avg_price * vat_rate / 100.0
-
-        total_cost_per_unit = prod_cost + op_per_unit + prod_ship_per_unit + commission_per_unit + vat_per_unit
-        net_per_unit = avg_price - total_cost_per_unit
+        # Operating costs are subtracted from HT revenue (not TTC) because VAT
+        # is a pass-through, not seller income. Net/unit now compares like-for-like
+        # with Product Performance.
+        total_cost_per_unit = prod_cost + op_per_unit + prod_ship_per_unit + commission_per_unit
+        net_per_unit = avg_price_ht - total_cost_per_unit
 
         if net_per_unit < 0 and prod_cost > 0:
             total_loss = net_per_unit * units
-            # Suggested price: solve so seller keeps target_margin_pct of P after
-            # commission and VAT, once fixed per-unit costs are covered.
+            # Suggested TTC price P such that (HT − fixed_costs − commission%×P) / HT ≥ target%.
+            # Breaking it down: HT = P / (1+r/100). Set HT − fixed − (commission%×P) = target% × HT.
+            # Let v = 1/(1+r/100). Then: P·v·(1−target%/100) − fixed − commission%·P = 0
+            # → P [v·(1−target%/100) − commission%/100] = fixed
+            # → P = fixed / (v·(1−target%/100) − commission%/100)
             fixed_cost_per_unit = prod_cost + op_per_unit + prod_ship_per_unit
-            denom = 1.0 - (commission_rate + vat_rate + target_margin_pct) / 100.0
+            v = 1.0 / (1.0 + vat_rate / 100.0)
+            denom = v * (1.0 - target_margin_pct / 100.0) - commission_rate / 100.0
             suggested_price = (fixed_cost_per_unit / denom) if denom > 0 else 0.0
-            uplift_pct = ((suggested_price - avg_price) / avg_price * 100.0) if avg_price > 0 else 0.0
-            margin_pct = (net_per_unit / avg_price * 100.0) if avg_price > 0 else 0.0
+            uplift_pct = ((suggested_price - avg_price_ttc) / avg_price_ttc * 100.0) if avg_price_ttc > 0 else 0.0
+            margin_pct = (net_per_unit / avg_price_ht * 100.0) if avg_price_ht > 0 else 0.0
             out.append({
                 "sku": sku,
                 "marketplace": mk,
                 "product_name": d.get("product_name") or "",
-                "units": units,
                 "orders": len(d["orders"]),
-                "avg_unit_price": round(avg_price, 2),
+                "units": units,
+                "orig_price": round(avg_price_ht, 2),          # per-unit HT (ex-VAT) — "Orig Price"
+                "avg_unit_price": round(avg_price_ht, 2),      # backwards-compat alias
+                "price_ttc": round(avg_price_ttc, 2),          # per-unit TTC (incl. VAT)
                 "production_cost": round(prod_cost, 2),
                 "operational_cost": round(op_per_unit, 2),
                 "production_shipping": round(prod_ship_per_unit, 2),
@@ -263,6 +278,7 @@ async def loss_makers(
                 "revenue_eur": round(revenue, 2),
                 "ship_income_eur": round(ship_income, 2),
                 "total_revenue_eur": round(total_revenue, 2),
+                "total_revenue_ht_eur": round(total_revenue_ht, 2),
                 "margin_pct": round(margin_pct, 2),
                 "suggested_price_eur": round(suggested_price, 2),
                 "price_uplift_pct": round(uplift_pct, 1),
