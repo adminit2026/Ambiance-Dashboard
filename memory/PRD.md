@@ -72,6 +72,17 @@ CDiscount, Maison, Leroy Merlin, Mano Mano (was MONECHELLE), PinkConnect Veepee 
 2. Returns CSV export and Loss Makers CSV export.
 3. Amazon Delivery: per-week aggregation toggle + CSV export.
 
+### Iteration 9 (2026-02 fork, continued)
+- **Loss Makers extended columns**: added `Price TTC` (before Prod Cost), `EAN` (before Orders) and `Recent Date` (last order date per SKU×MK). Column visibility picker now goes 20/20 and respects the new order.
+- **Loss Makers exports**: two buttons — `Export CSV` and `Export Excel`. Both respect current filters + visible columns, named `loss-makers-YYYY-MM-DD.csv/.xlsx`.
+- **EAN plumbing through all parsers**: ChannelEngine (`Line.Ean`), BeezUP (`OrderItem_MerchantImportedProductId`), Amazon PO & Amazon Edit (`External ID`), Ambiance Web (`Produit : ean`). Persisted on every order row as `ean`.
+- **Returns & Refunds**: `EAN` column added immediately after SKU on the recent-returns table.
+- **Sticky headers** on Products, Prices, Library, Loss Makers, Returns & Refunds, Orders. Via `position: sticky; top: 0; z-index: 10; background: #FFFFFF` on `table.dense thead th`, plus a `.surface.sticky-wrap { max-height: calc(100vh - 220px); overflow: auto }` wrapper on the pages that can enable a scroll container without conflicting with filter popovers.
+- **Upload file retention + Download**: every new upload stores the original bytes (base64, capped at 15 MB — larger files are flagged `file_truncated=true` and NOT persisted so we never serve corrupt data). New admin-only endpoint `GET /api/uploads/{id}/file` returns the stored file; non-admin → 403; no bytes → 410; truncated → 406. Upload History UI has a new `Download` column before `Undo`.
+- **Margin colour consistency** across Products, Loss Makers and P&L: `value > 0 → green #00A859`, `value < 0 → red #FF2A2A`, `value = 0 → default`. Discovered + fixed a long-standing CSS specificity bug: `table.dense td { color: var(--ink) }` was silently overriding td-level tailwind colour classes; now every coloured value is wrapped in a `<span className={cls}>` (same pattern Products.jsx has always used).
+- **Content-Disposition filename sanitised** in the file download endpoint (quotes / newlines / CRs replaced with `_`).
+- Verified by iter 15 + 16: 16/16 backend tests pass; LossMakers, ProfitLoss, Products margin colours all return expected RGB; upload download admin/user/truncated edge cases all return the right status code; sticky headers inspected via `getComputedStyle.position === 'sticky'` on all 6 pages.
+
 ### Iteration 8 (2026-02 fork, continued)
 - **VAT math corrected app-wide**: VAT is now treated as INCLUDED in TTC — `VAT = TTC × rate / (100 + rate)`, `HT = TTC / (1 + rate/100)`. Replaces the previous `TTC × rate / 100` on every endpoint. Example per user: TTC €29.50 at 20% now returns HT €24.58 / VAT €4.92 (was wrongly €23.60 / €5.90).
 - **Margin % denominator = HT (ex-VAT)**: every page (`/summary`, `/top-skus`, `/profit-loss`, `/loss-makers`) now divides margin by `total_revenue_ht_eur`, not TTC. VAT is a pass-through, not seller revenue.

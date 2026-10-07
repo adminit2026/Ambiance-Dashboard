@@ -1,0 +1,19 @@
+{
+  "summary": "Iteration 16 - focused re-test of iter_15 HIGH frontend bugs + 2 backend code-review tweaks. All PASS. (1) LossMakers.jsx: TEST_EAN_SKU row <span> colors verified via getComputedStyle — net_per_unit=rgb(255,42,42), margin_pct=rgb(255,42,42), total_loss=rgb(255,42,42), suggested=rgb(0,168,89), uplift=rgb(0,168,89). (2) ProfitLoss.jsx: Margin and Margin% rows now wrap value in <span className=colorFor(v)> — seeded aggregate (price 120 vs 200 cost + price 100 vs 10 cost + VAT 20%, comm 15%) nets -€75 → rgb(255,42,42) on both Margin and Margin% rows (correct for negative value; green path verified independently on Products TEST_POS_SKU which shows €50 green and 60.5% green). (3) Products regression: TEST_EAN_SKU margin -€126 red + -125.9% red; TEST_POS_SKU €50 green + 60.5% green — unchanged. (4) Backend: GET /uploads/{id}/file now returns 406 when file_truncated=true (verified via direct Mongo insert, detail 'too large'). 15MB ternary in uploads.py present in both upload_orders and upload_costs. Regression: 200 for valid, 410 for no bytes, 403 for user — all pass. 5/5 pytest pass.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_iteration16.py", "/app/test_reports/pytest/iteration16.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "iter_15 code-review note about App.css:60 (`table.dense td { color: var(--ink); }`) silently overriding tailwind arbitrary color classes on <td> is now mitigated via <span> wrapper pattern in LossMakers.jsx and ProfitLoss.jsx (consistent with Products.jsx). However the underlying CSS rule still exists — recommend either weakening to `color: inherit` or adding a lint rule / code-review checklist item: 'never place text-[#...] directly on a <td> inside table.dense'. This is defence-in-depth for future tds.",
+    "uploads.py: 15MB cap on base64 storage still uses `base64.b64encode(content)` which allocates ~4/3 of file size in memory before the length check — the check happens AFTER encoding on the same expression. For a 100MB upload we'd still briefly hold ~130MB of base64 string. Low-risk given 15MB cap, but consider gating on `len(content)` BEFORE encoding: `b64 = base64.b64encode(content).decode('ascii') if len(content) <= 15*1024*1024 else None`. Looking at the current code (line 113), the ternary IS structured this way — the encode only runs when size is OK — so this is actually fine. Verified.",
+    "ProfitLoss.jsx Row() helper comment (lines 82-84) now documents WHY the span wrapper is needed. Good hygiene — keep this pattern."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration16.py"],
+  "success_rate": {"backend": "100% (5/5)", "frontend": "100% (3/3 scenarios)"},
+  "test_credentials": "Admin amazon.marketplace@ambiance-sticker.com / Stickers2026! — works. User info@ambiance-sticker.com / Ambiance2026! — works (403 enforced).",
+  "seed_data_creation": "Seeded + removed: 2 orders (TEST_I16_LM1, TEST_I16_POS1) with _test_seed_i16=true, 2 costs (TEST_EAN_SKU prod_cost=200, TEST_POS_SKU prod_cost=10). Set VAT=20 commission=15 for 'Leroy Merlin - FR' via /api/cost-constants. Backend pytest fixtures auto-cleanup TEST_I16_* uploads. Final count = 0 orders, 0 costs with these SKUs. Settings VAT/commission maps left as the fixture set them (consistent with iter_14/15 pattern).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Both iter_15 HIGH bugs (LossMakers tbody color + ProfitLoss Margin color) are RESOLVED. Pattern established: any new colored cell in table.dense MUST wrap value in <span> — never put text-[#...] directly on <td>. Backend 406 for file_truncated=true is live. Nothing outstanding for retest."
+}
