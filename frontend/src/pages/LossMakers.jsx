@@ -240,20 +240,20 @@ export default function LossMakers() {
       case "net_per_unit": {
         const v = r.net_per_unit || 0;
         const cls = v > 0 ? "text-[#00A859]" : v < 0 ? "text-[#FF2A2A]" : "";
-        return <td key={colKey} className={`text-right font-mono-num font-semibold ${cls}`}>{fmtEurExact(v)}</td>;
+        return <td key={colKey} className="text-right font-mono-num font-semibold"><span className={cls}>{fmtEurExact(v)}</span></td>;
       }
       case "margin_pct": {
         const v = Number(r.margin_pct || 0);
         const cls = v > 0 ? "text-[#00A859]" : v < 0 ? "text-[#FF2A2A]" : "";
-        return <td key={colKey} className={`text-right font-mono-num ${cls}`}>{v.toFixed(2)}%</td>;
+        return <td key={colKey} className="text-right font-mono-num"><span className={cls}>{v.toFixed(2)}%</span></td>;
       }
       case "total_loss_eur": {
         const v = r.total_loss_eur || 0;
         const cls = v > 0 ? "text-[#00A859]" : v < 0 ? "text-[#FF2A2A]" : "";
-        return <td key={colKey} className={`text-right font-mono-num font-bold ${cls}`}>{fmtEur(v)}</td>;
+        return <td key={colKey} className="text-right font-mono-num font-bold"><span className={cls}>{fmtEur(v)}</span></td>;
       }
-      case "suggested_price_eur": return <td key={colKey} className="text-right font-mono-num text-[#00A859] font-bold border-l border-[#E5E7EB]" data-testid={`suggested-price-${r.sku}`}>{r.suggested_price_eur > 0 ? fmtEurExact(r.suggested_price_eur) : "—"}</td>;
-      case "price_uplift_pct": return <td key={colKey} className="text-right font-mono-num text-[#00A859]">{r.suggested_price_eur > 0 ? `+${r.price_uplift_pct}%` : "—"}</td>;
+      case "suggested_price_eur": return <td key={colKey} className="text-right font-mono-num font-bold border-l border-[#E5E7EB]" data-testid={`suggested-price-${r.sku}`}><span className="text-[#00A859]">{r.suggested_price_eur > 0 ? fmtEurExact(r.suggested_price_eur) : "—"}</span></td>;
+      case "price_uplift_pct": return <td key={colKey} className="text-right font-mono-num"><span className="text-[#00A859]">{r.suggested_price_eur > 0 ? `+${r.price_uplift_pct}%` : "—"}</span></td>;
       default: return <td key={colKey}>—</td>;
     }
   };

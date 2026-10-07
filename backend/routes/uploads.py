@@ -109,8 +109,8 @@ async def upload_orders(file: UploadFile = File(...), source: str = Form("auto")
         "inserted_keys": inserted_keys,  # Used by DELETE /uploads/{id} to reverse this upload
         "target_collection": "orders",
         # Store the original file bytes so admins can re-download later.
-        # Capped at ~15 MB to protect the doc size limit; truncation flagged.
-        "file_data_b64": base64.b64encode(content[:15 * 1024 * 1024]).decode("ascii") if content else None,
+        # If > 15 MB, flag as truncated and REFUSE to store (download would be corrupt).
+        "file_data_b64": base64.b64encode(content).decode("ascii") if (content and len(content) <= 15 * 1024 * 1024) else None,
         "file_size_bytes": len(content),
         "file_truncated": len(content) > 15 * 1024 * 1024,
     })
@@ -152,7 +152,7 @@ async def upload_costs(file: UploadFile = File(...), user=Depends(require_admin)
         "updated_keys": updated_keys,
         "snapshot_before": snapshot_before,
         "target_collection": "costs",
-        "file_data_b64": base64.b64encode(content[:15 * 1024 * 1024]).decode("ascii") if content else None,
+        "file_data_b64": base64.b64encode(content).decode("ascii") if (content and len(content) <= 15 * 1024 * 1024) else None,
         "file_size_bytes": len(content),
         "file_truncated": len(content) > 15 * 1024 * 1024,
     })
@@ -176,8 +176,13 @@ async def download_upload_file(upload_id: str, user=Depends(require_admin)):
     b64 = doc.get("file_data_b64")
     if not b64:
         raise HTTPException(status_code=410, detail="Original file not stored for this upload (uploaded before file retention was enabled).")
+    if doc.get("file_truncated"):
+        raise HTTPException(status_code=406, detail=f"Original file was too large to retain ({doc.get('file_size_bytes', 0)} bytes) and only the first 15 MB were kept — the download would be corrupt.")
     data = base64.b64decode(b64)
     filename = doc.get("filename") or f"upload-{upload_id}.bin"
+    # Sanitize filename for Content-Disposition — strip any character that would
+    # break the header (quotes, newlines, CR). Admin-controlled but defensive.
+    safe_filename = re.sub(r'[\r\n"\\]', "_", filename)
     # Guess content type from extension
     low = filename.lower()
     if low.endswith(".csv") or low.endswith(".tsv") or low.endswith(".txt"):
@@ -191,7 +196,7 @@ async def download_upload_file(upload_id: str, user=Depends(require_admin)):
     return Response(
         content=data,
         media_type=ctype,
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={"Content-Disposition": f'attachment; filename="{safe_filename}"'},
     )
 
 

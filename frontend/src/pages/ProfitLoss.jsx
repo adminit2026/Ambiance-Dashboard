@@ -77,17 +77,26 @@ export default function ProfitLoss() {
 
 function Row({ label, rows, get, totalVal, bold, muted, accent, pct, numeric }) {
   const fmt = (v) => (pct ? fmtPct(v) : numeric ? fmtNum(v) : fmtEur(v));
-  // When `accent` is on, colour cells by actual numeric sign:
-  //   value > 0  → green, value < 0 → red, value = 0 → default
-  const sign = (v) => (accent ? (v > 0 ? "text-[#00A859]" : v < 0 ? "text-[#FF2A2A]" : "") : "");
+  // When `accent` is on, colour by actual numeric sign:
+  //   value > 0 → green, value < 0 → red, value = 0 → default.
+  // Note: colour MUST be applied on a <span> inside the <td>; `table.dense td`
+  // in App.css sets `color: var(--ink)` which outranks a tailwind arbitrary
+  // color class placed directly on the <td>.
+  const colorFor = (v) => (accent ? (v > 0 ? "text-[#00A859]" : v < 0 ? "text-[#FF2A2A]" : "") : "");
   return (
     <tr>
       <td className={`${bold ? "font-semibold" : ""} ${muted ? "text-[#5E636E]" : ""}`}>{label}</td>
       {rows.map((r) => {
         const v = get(r);
-        return <td key={r.marketplace} className={`text-right font-mono-num ${sign(v)} ${bold ? "font-semibold" : ""} ${muted ? "text-[#5E636E]" : ""}`}>{fmt(v)}</td>;
+        return (
+          <td key={r.marketplace} className={`text-right font-mono-num ${bold ? "font-semibold" : ""} ${muted ? "text-[#5E636E]" : ""}`}>
+            <span className={colorFor(v)}>{fmt(v)}</span>
+          </td>
+        );
       })}
-      <td className={`text-right font-mono-num ${bold ? "font-semibold" : ""} ${sign(totalVal)} ${muted ? "text-[#5E636E]" : ""}`}>{fmt(totalVal)}</td>
+      <td className={`text-right font-mono-num ${bold ? "font-semibold" : ""} ${muted ? "text-[#5E636E]" : ""}`}>
+        <span className={colorFor(totalVal)}>{fmt(totalVal)}</span>
+      </td>
     </tr>
   );
 }
