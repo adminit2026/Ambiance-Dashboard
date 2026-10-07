@@ -2,12 +2,14 @@
 import io
 import csv
 import re
+import base64
 from datetime import datetime, timezone
 from typing import Optional, Dict, Any, List
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, Response
 import pandas as pd
+from bson import ObjectId
 
 from core import (
     db, logger, get_current_user, require_admin,
@@ -106,6 +108,11 @@ async def upload_orders(file: UploadFile = File(...), source: str = Form("auto")
         "by": user["email"],
         "inserted_keys": inserted_keys,  # Used by DELETE /uploads/{id} to reverse this upload
         "target_collection": "orders",
+        # Store the original file bytes so admins can re-download later.
+        # Capped at ~15 MB to protect the doc size limit; truncation flagged.
+        "file_data_b64": base64.b64encode(content[:15 * 1024 * 1024]).decode("ascii") if content else None,
+        "file_size_bytes": len(content),
+        "file_truncated": len(content) > 15 * 1024 * 1024,
     })
     return {"source": source, "rows_total": len(rows), "inserted": inserted, "updated": updated}
 
@@ -145,8 +152,47 @@ async def upload_costs(file: UploadFile = File(...), user=Depends(require_admin)
         "updated_keys": updated_keys,
         "snapshot_before": snapshot_before,
         "target_collection": "costs",
+        "file_data_b64": base64.b64encode(content[:15 * 1024 * 1024]).decode("ascii") if content else None,
+        "file_size_bytes": len(content),
+        "file_truncated": len(content) > 15 * 1024 * 1024,
     })
     return {"rows_total": len(rows), "inserted": inserted, "updated": updated}
+
+
+@router.get("/uploads/{upload_id}/file")
+async def download_upload_file(upload_id: str, user=Depends(require_admin)):
+    """Re-download the original file an admin uploaded.
+
+    Only files uploaded AFTER the file-storage feature shipped have `file_data_b64`
+    populated. Older history rows return 404 with a helpful message.
+    """
+    try:
+        oid = ObjectId(upload_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid upload id")
+    doc = await db.uploads.find_one({"_id": oid})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Upload not found")
+    b64 = doc.get("file_data_b64")
+    if not b64:
+        raise HTTPException(status_code=410, detail="Original file not stored for this upload (uploaded before file retention was enabled).")
+    data = base64.b64decode(b64)
+    filename = doc.get("filename") or f"upload-{upload_id}.bin"
+    # Guess content type from extension
+    low = filename.lower()
+    if low.endswith(".csv") or low.endswith(".tsv") or low.endswith(".txt"):
+        ctype = "text/csv"
+    elif low.endswith(".xlsx"):
+        ctype = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    elif low.endswith(".xls"):
+        ctype = "application/vnd.ms-excel"
+    else:
+        ctype = "application/octet-stream"
+    return Response(
+        content=data,
+        media_type=ctype,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.get("/uploads/history")
@@ -156,6 +202,7 @@ async def uploads_history(user=Depends(get_current_user)):
     for d in docs:
         d["id"] = str(d.pop("_id"))
         d.pop("inserted_keys", None)
+        d["has_file"] = bool(d.pop("file_data_b64", None))  # strip bytes, keep flag
         d.pop("snapshot_before", None)
         d.pop("updated_keys", None)
     return docs
@@ -167,7 +214,6 @@ async def delete_upload(upload_id: str, user=Depends(require_admin)):
     Rows that this upload only *updated* are left alone (we can't restore prior values).
     Then delete the upload history entry itself.
     """
-    from bson import ObjectId
     try:
         oid = ObjectId(upload_id)
     except Exception:

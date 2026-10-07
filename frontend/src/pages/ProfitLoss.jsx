@@ -61,7 +61,7 @@ export default function ProfitLoss() {
               <Row label={t("pnl.commission")} rows={rows} get={(r) => -(r.commission_eur || 0)} totalVal={-total.commission} muted />
               <tr><td colSpan={rows.length + 2} style={{ background: "#F7F7F8", height: 4, padding: 0 }} /></tr>
               <Row label={t("pnl.margin")} rows={rows} get={(r) => r.net_profit_eur} totalVal={total.net} bold accent />
-              <Row label={t("pnl.margin_pct")} rows={rows} get={(r) => r.margin_pct} totalVal={total.total_revenue_ht ? (total.net / total.total_revenue_ht) * 100 : 0} pct />
+              <Row label={t("pnl.margin_pct")} rows={rows} get={(r) => r.margin_pct} totalVal={total.total_revenue_ht ? (total.net / total.total_revenue_ht) * 100 : 0} pct accent />
             </tbody>
           </table>
         </div>
@@ -77,15 +77,17 @@ export default function ProfitLoss() {
 
 function Row({ label, rows, get, totalVal, bold, muted, accent, pct, numeric }) {
   const fmt = (v) => (pct ? fmtPct(v) : numeric ? fmtNum(v) : fmtEur(v));
+  // When `accent` is on, colour cells by actual numeric sign:
+  //   value > 0  → green, value < 0 → red, value = 0 → default
+  const sign = (v) => (accent ? (v > 0 ? "text-[#00A859]" : v < 0 ? "text-[#FF2A2A]" : "") : "");
   return (
     <tr>
       <td className={`${bold ? "font-semibold" : ""} ${muted ? "text-[#5E636E]" : ""}`}>{label}</td>
       {rows.map((r) => {
         const v = get(r);
-        const color = accent ? (v >= 0 ? "text-[#00A859]" : "text-[#FF2A2A]") : "";
-        return <td key={r.marketplace} className={`text-right font-mono-num ${color} ${bold ? "font-semibold" : ""} ${muted ? "text-[#5E636E]" : ""}`}>{fmt(v)}</td>;
+        return <td key={r.marketplace} className={`text-right font-mono-num ${sign(v)} ${bold ? "font-semibold" : ""} ${muted ? "text-[#5E636E]" : ""}`}>{fmt(v)}</td>;
       })}
-      <td className={`text-right font-mono-num ${bold ? "font-semibold" : ""} ${accent ? (totalVal >= 0 ? "text-[#00A859]" : "text-[#FF2A2A]") : ""} ${muted ? "text-[#5E636E]" : ""}`}>{fmt(totalVal)}</td>
+      <td className={`text-right font-mono-num ${bold ? "font-semibold" : ""} ${sign(totalVal)} ${muted ? "text-[#5E636E]" : ""}`}>{fmt(totalVal)}</td>
     </tr>
   );
 }

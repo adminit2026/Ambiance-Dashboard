@@ -71,7 +71,7 @@ export default function Prices() {
           </span>
         </div>
 
-        <div className="surface overflow-x-auto">
+        <div className="surface sticky-wrap">
           <table className="dense w-full" data-testid="prices-table">
             <thead>
               <tr>

@@ -123,7 +123,7 @@ export default function Returns() {
 
         <div>
           <h3 className="text-sm font-semibold mb-3 text-[#111215]">{t("returns.recent")}</h3>
-          <div className="surface overflow-x-auto">
+          <div className="surface sticky-wrap">
             <table className="dense w-full" data-testid="returns-recent">
               <thead>
                 <tr>
@@ -131,6 +131,7 @@ export default function Returns() {
                   <th>{t("returns.col_order")}</th>
                   <th>{t("returns.col_marketplace")}</th>
                   <th>SKU</th>
+                  <th>EAN</th>
                   <th>{t("returns.col_status")}</th>
                   <th className="text-right">Qty</th>
                   <th className="text-right">{t("returns.col_amount")}</th>
@@ -138,7 +139,7 @@ export default function Returns() {
               </thead>
               <tbody>
                 {recent.length === 0 && !loading && (
-                  <tr><td colSpan={7} className="text-center py-8 text-[#5E636E]">—</td></tr>
+                  <tr><td colSpan={8} className="text-center py-8 text-[#5E636E]">—</td></tr>
                 )}
                 {recent.map((o, i) => (
                   <tr key={`${o.order_id}-${o.sku}-${i}`}>
@@ -148,6 +149,7 @@ export default function Returns() {
                       <span className="pill" style={{ background: colorFor(o.marketplace), color: "white", borderColor: "transparent" }}>{o.marketplace}</span>
                     </td>
                     <td className="font-mono-num">{o.sku}</td>
+                    <td className="font-mono-num text-[#5E636E]">{o.ean || "—"}</td>
                     <td>{o.status}</td>
                     <td className="text-right font-mono-num">{fmtNum(o.quantity)}</td>
                     <td className="text-right font-mono-num">{fmtEurExact(o.line_total_eur || 0)}</td>

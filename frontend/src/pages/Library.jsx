@@ -90,7 +90,7 @@ export default function Library() {
           </button>
         </div>
 
-        <div className="surface overflow-x-auto">
+        <div className="surface sticky-wrap">
           <table className="dense w-full" data-testid="library-table">
             <thead>
               <tr>

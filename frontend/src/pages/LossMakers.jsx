@@ -9,11 +9,14 @@ import { AlertTriangle, Filter, X } from "lucide-react";
 // Columns prefixed with "deduction": true render the header in red with a leading "−".
 const ALL_COLS = [
   { key: "sku",                 label: "SKU",              type: "text",  align: "left",  always: true },
+  { key: "ean",                 label: "EAN",              type: "text",  align: "left" },
   { key: "marketplace",         label: "Marketplace",      type: "text",  align: "left",  always: true },
   { key: "product_name",        label: "Product",          type: "text",  align: "left" },
+  { key: "recent_date",         label: "Recent Date",      type: "text",  align: "left" },
   { key: "orders",              label: "Orders",           type: "num",   align: "right" },
   { key: "units",               label: "Units",            type: "num",   align: "right" },
   { key: "orig_price",          label: "Orig Price",       type: "num",   align: "right" },
+  { key: "price_ttc",           label: "Price TTC",        type: "num",   align: "right" },
   { key: "production_cost",     label: "Prod Cost",        type: "num",   align: "right" },
   { key: "operational_cost",    label: "−Op",              type: "num",   align: "right", deduction: true },
   { key: "production_shipping", label: "−Ship",            type: "num",   align: "right", deduction: true },
@@ -63,6 +66,44 @@ export default function LossMakers() {
       if (next.has(key)) next.delete(key); else next.add(key);
       return next;
     });
+  };
+
+  // Export honours the current filters AND the visible-column set, matching
+  // what the operator sees on screen (incl. new EAN / Recent Date / Price TTC).
+  const buildExportRows = () => {
+    const cols = ALL_COLS.filter((c) => !hiddenCols.has(c.key));
+    const headers = cols.map((c) => c.label.replace(/^−/, "-"));
+    const data = filtered.map((r) => cols.map((c) => {
+      const v = r[c.key];
+      if (v === undefined || v === null) return "";
+      return typeof v === "number" ? Number(v.toFixed(4)) : v;
+    }));
+    return { headers, data, cols };
+  };
+
+  const exportCsv = () => {
+    const { headers, data } = buildExportRows();
+    const esc = (v) => {
+      const s = String(v ?? "");
+      return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const csv = [headers.map(esc).join(","), ...data.map((row) => row.map(esc).join(","))].join("\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `loss-makers-${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const exportXlsx = async () => {
+    const XLSX = await import("xlsx");
+    const { headers, data } = buildExportRows();
+    const ws = XLSX.utils.aoa_to_sheet([headers, ...data]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Loss Makers");
+    XLSX.writeFile(wb, `loss-makers-${new Date().toISOString().slice(0,10)}.xlsx`);
   };
 
   const filtered = useMemo(() => {
@@ -182,20 +223,35 @@ export default function LossMakers() {
   const renderCell = (r, colKey) => {
     switch (colKey) {
       case "sku": return <td key={colKey} className="font-mono-num font-medium">{r.sku}</td>;
+      case "ean": return <td key={colKey} className="font-mono-num text-[#5E636E]">{r.ean || "—"}</td>;
       case "marketplace": return <td key={colKey}><span className="pill" style={{ background: colorFor(r.marketplace), color: "white", borderColor: "transparent" }}>{r.marketplace}</span></td>;
       case "product_name": return <td key={colKey} className="max-w-[260px] truncate text-[#5E636E]" title={r.product_name}>{r.product_name || "—"}</td>;
+      case "recent_date": return <td key={colKey} className="font-mono-num text-[#5E636E]">{r.recent_date || "—"}</td>;
       case "orders": return <td key={colKey} className="text-right font-mono-num">{fmtNum(r.orders)}</td>;
       case "units": return <td key={colKey} className="text-right font-mono-num">{fmtNum(r.units)}</td>;
       case "orig_price": return <td key={colKey} className="text-right font-mono-num" title={r.price_ttc ? `TTC: ${fmtEurExact(r.price_ttc)} · VAT ${r.vat_pct}%` : ""}>{fmtEurExact(r.orig_price ?? r.avg_unit_price)}</td>;
+      case "price_ttc": return <td key={colKey} className="text-right font-mono-num font-semibold">{fmtEurExact(r.price_ttc || 0)}</td>;
       case "production_cost": return <td key={colKey} className="text-right font-mono-num text-[#5E636E]">{fmtEurExact(r.production_cost)}</td>;
       case "operational_cost": return <td key={colKey} className="text-right font-mono-num text-[#5E636E]">{fmtEurExact(r.operational_cost)}</td>;
       case "production_shipping": return <td key={colKey} className="text-right font-mono-num text-[#5E636E]">{fmtEurExact(r.production_shipping)}</td>;
       case "commission_per_unit": return <td key={colKey} className="text-right font-mono-num text-[#5E636E]">{fmtEurExact(r.commission_per_unit)}</td>;
       case "vat_per_unit": return <td key={colKey} className="text-right font-mono-num text-[#5E636E]" title={r.vat_pct ? `${r.vat_pct}% (from Settings)` : "No VAT rate set for this marketplace"}>{fmtEurExact(r.vat_per_unit || 0)}</td>;
       case "total_cost_per_unit": return <td key={colKey} className="text-right font-mono-num font-semibold">{fmtEurExact(r.total_cost_per_unit)}</td>;
-      case "net_per_unit": return <td key={colKey} className="text-right font-mono-num text-[#FF2A2A] font-semibold">{fmtEurExact(r.net_per_unit)}</td>;
-      case "margin_pct": return <td key={colKey} className="text-right font-mono-num text-[#FF2A2A]">{Number(r.margin_pct || 0).toFixed(2)}%</td>;
-      case "total_loss_eur": return <td key={colKey} className="text-right font-mono-num text-[#FF2A2A] font-bold">{fmtEur(r.total_loss_eur)}</td>;
+      case "net_per_unit": {
+        const v = r.net_per_unit || 0;
+        const cls = v > 0 ? "text-[#00A859]" : v < 0 ? "text-[#FF2A2A]" : "";
+        return <td key={colKey} className={`text-right font-mono-num font-semibold ${cls}`}>{fmtEurExact(v)}</td>;
+      }
+      case "margin_pct": {
+        const v = Number(r.margin_pct || 0);
+        const cls = v > 0 ? "text-[#00A859]" : v < 0 ? "text-[#FF2A2A]" : "";
+        return <td key={colKey} className={`text-right font-mono-num ${cls}`}>{v.toFixed(2)}%</td>;
+      }
+      case "total_loss_eur": {
+        const v = r.total_loss_eur || 0;
+        const cls = v > 0 ? "text-[#00A859]" : v < 0 ? "text-[#FF2A2A]" : "";
+        return <td key={colKey} className={`text-right font-mono-num font-bold ${cls}`}>{fmtEur(v)}</td>;
+      }
       case "suggested_price_eur": return <td key={colKey} className="text-right font-mono-num text-[#00A859] font-bold border-l border-[#E5E7EB]" data-testid={`suggested-price-${r.sku}`}>{r.suggested_price_eur > 0 ? fmtEurExact(r.suggested_price_eur) : "—"}</td>;
       case "price_uplift_pct": return <td key={colKey} className="text-right font-mono-num text-[#00A859]">{r.suggested_price_eur > 0 ? `+${r.price_uplift_pct}%` : "—"}</td>;
       default: return <td key={colKey}>—</td>;
@@ -252,6 +308,12 @@ export default function LossMakers() {
                 <X size={12} /> Clear filters
               </button>
             )}
+            <button onClick={exportCsv} className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded border border-[#111215] bg-white hover:bg-[#111215] hover:text-white transition-colors" data-testid="loss-export-csv">
+              Export CSV
+            </button>
+            <button onClick={exportXlsx} className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded border border-[#111215] bg-[#111215] text-white hover:opacity-90 transition-colors" data-testid="loss-export-xlsx">
+              Export Excel
+            </button>
             <button
               onClick={() => setShowColPicker((v) => !v)}
               className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded border border-[#111215] bg-white hover:bg-[#111215] hover:text-white transition-colors"

@@ -453,6 +453,7 @@ def parse_channelengine(content: bytes) -> List[dict]:
         line_total = parse_number(r.get("Line.LineTotalInclVat") or r.get("Line.LineTotalExclVat"))
         shipping = parse_number(r.get("Order.ShippingCostsInclVat") or r.get("Order.ShippingCostsExclVat"))
         vat = parse_number(r.get("Line.LineVat"))
+        ean = (r.get("Line.Ean") or "").strip()  # ChannelEngine EAN
         # ChannelEngine's Line.* and Order.ShippingCosts* monetary fields are ALWAYS
         # delivered in EUR, even for marketplaces whose native currency is non-EUR
         # (Kaufland CZK/PLN, BOL.COM EUR, etc.). Order.CurrencyCode reports the
@@ -480,6 +481,7 @@ def parse_channelengine(content: bytes) -> List[dict]:
             "vat": vat,
             "currency": currency,
             "source_currency": source_currency,
+            "ean": ean,
             "order_date": order_date,
             "status": status,
             "country": country,
@@ -505,6 +507,7 @@ def parse_beezup(content: bytes) -> List[dict]:
         line_total = parse_number(r.get("OrderItem_TotalPrice"))
         shipping = parse_number(r.get("OrderItem_Shipping_Price") or r.get("Order_Shipping_Price"))
         vat = parse_number(r.get("OrderItem_ItemTax"))
+        ean = (r.get("OrderItem_MerchantImportedProductId") or "").strip()  # BeezUP EAN
         currency = (r.get("Order_CurrencyCode") or "EUR").strip() or "EUR"
         status = (r.get("Order_Status_BeezUPOrderStatus") or "").strip()
         country = (r.get("Order_Shipping_AddressCountryIsoCodeAlpha2") or "").strip()
@@ -525,6 +528,7 @@ def parse_beezup(content: bytes) -> List[dict]:
             "shipping_cost": shipping,
             "vat": vat,
             "currency": currency,
+            "ean": ean,
             "order_date": order_date,
             "status": status,
             "country": country,
@@ -550,6 +554,7 @@ def parse_amazon_po(content: bytes) -> List[dict]:
         po = s(r.get("PO"))
         merchant_sku = s(r.get("Merchant SKU"))
         asin = s(r.get("ASIN"))
+        ean = s(r.get("External ID"))  # Amazon PO EAN column
         sku = merchant_sku or asin
         if not po or not sku or sku.lower() in ("nan", "none"):
             continue
@@ -573,6 +578,7 @@ def parse_amazon_po(content: bytes) -> List[dict]:
             "line_key": f"{po}::{asin}",
             "sku": sku,
             "asin": asin,
+            "ean": ean,
             "product_name": product_name,
             "quantity": qty,
             "unit_price": unit_cost,
@@ -620,6 +626,7 @@ def parse_amazon_edit_line_items(content: bytes) -> List[dict]:
     for _, r in df.iterrows():
         po = s(r.get("PO"))
         asin = s(r.get("ASIN"))
+        ean = s(r.get("External ID"))  # Amazon PO EAN column
         merchant_sku = s(r.get("Model Number"))
         sku = merchant_sku or asin
         if not po or not sku or sku.lower() in ("nan", "none"):
@@ -644,6 +651,7 @@ def parse_amazon_edit_line_items(content: bytes) -> List[dict]:
             "line_key": f"{po}::{asin}",  # SAME line_key as parse_amazon_po so re-uploads merge
             "sku": sku,
             "asin": asin,
+            "ean": ean,
             "product_name": product_name,
             "quantity": qty,
             "unit_price": unit_cost,
@@ -788,6 +796,7 @@ def parse_ambiance_web(content: bytes, filename: str = "") -> List[dict]:
 
         order_date = parse_date(row_date)
         product_name = options or s(r.get("Product : Reference stock"))
+        ean = s(r.get("Produit : ean"))  # Ambiance Web EAN
 
         rows.append({
             "source": "ambiance_web",
@@ -803,6 +812,7 @@ def parse_ambiance_web(content: bytes, filename: str = "") -> List[dict]:
             "shipping_cost": 0.0,
             "vat": 0.0,
             "currency": "EUR",
+            "ean": ean,
             "order_date": order_date,
             "status": row_status,
             "country": "",

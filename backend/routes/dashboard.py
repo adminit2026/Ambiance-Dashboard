@@ -211,7 +211,7 @@ async def dashboard_returns(
 
     recent = await db.orders.find(
         match,
-        {"_id": 0, "order_id": 1, "order_date_iso": 1, "marketplace": 1, "sku": 1, "product_name": 1,
+        {"_id": 0, "order_id": 1, "order_date_iso": 1, "marketplace": 1, "sku": 1, "ean": 1, "product_name": 1,
          "quantity": 1, "line_total_eur": 1, "status": 1, "customer_name": 1, "country": 1},
     ).sort("order_date_iso", -1).to_list(200)
 

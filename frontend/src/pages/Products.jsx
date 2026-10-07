@@ -265,10 +265,10 @@ export default function Products() {
                   <td className="text-right font-mono-num text-[#5E636E]">{fmtEur(r.production_shipping_eur || 0)}</td>
                   <td className="text-right font-mono-num text-[#5E636E]">{fmtEur(r.commission_eur || 0)}</td>
                   <td className="text-right font-mono-num">
-                    <span className={r.margin_eur >= 0 ? "text-[#00A859]" : "text-[#FF2A2A]"}>{fmtEur(r.margin_eur)}</span>
+                    <span className={r.margin_eur > 0 ? "text-[#00A859]" : r.margin_eur < 0 ? "text-[#FF2A2A]" : ""}>{fmtEur(r.margin_eur)}</span>
                   </td>
                   <td className="text-right font-mono-num">
-                    <span className={r.margin_pct >= 0 ? "text-[#5E636E]" : "text-[#FF2A2A]"}>{fmtPct(r.margin_pct)}</span>
+                    <span className={r.margin_pct > 0 ? "text-[#00A859]" : r.margin_pct < 0 ? "text-[#FF2A2A]" : ""}>{fmtPct(r.margin_pct)}</span>
                   </td>
                 </tr>
               ))}

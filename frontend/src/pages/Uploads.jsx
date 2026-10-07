@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import PageHeader from "@/components/PageHeader";
 import api, { formatApiError } from "@/lib/api";
 import { toast } from "sonner";
-import { UploadCloud, CheckCircle2, FileText, Loader2, Trash2 } from "lucide-react";
+import { UploadCloud, CheckCircle2, FileText, Loader2, Trash2, Download } from "lucide-react";
 import { fmtDate, fmtNum } from "@/lib/format";
 
 function Dropzone({ label, hint, endpoint, accept, testId, sourceOptions, onDone }) {
@@ -98,6 +98,30 @@ export default function Uploads() {
       reload();
     } catch (err) {
       toast.error(formatApiError(err.response?.data?.detail) || "Delete failed");
+    }
+  };
+
+  const downloadUpload = async (u) => {
+    try {
+      // Use fetch so we can stream the binary file and preserve its filename.
+      const token = localStorage.getItem("ambiance_token");
+      const resp = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/uploads/${u.id}/file`, {
+        credentials: "include",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({ detail: resp.statusText }));
+        throw new Error(err.detail || "Download failed");
+      }
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = u.filename || `upload-${u.id}`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      toast.error(err.message || "Download failed");
     }
   };
 
@@ -237,7 +261,7 @@ export default function Uploads() {
           ) : (
             <table className="dense w-full" data-testid="upload-history">
               <thead>
-                <tr><th>When</th><th>File</th><th>Source</th><th className="text-right">Rows</th><th className="text-right">New</th><th className="text-right">Updated</th><th className="text-right w-16">Undo</th></tr>
+                <tr><th>When</th><th>File</th><th>Source</th><th className="text-right">Rows</th><th className="text-right">New</th><th className="text-right">Updated</th><th className="text-right w-20">Download</th><th className="text-right w-16">Undo</th></tr>
               </thead>
               <tbody>
                 {history.map((h, i) => (
@@ -248,6 +272,20 @@ export default function Uploads() {
                     <td className="text-right font-mono-num">{fmtNum(h.rows_total)}</td>
                     <td className="text-right font-mono-num text-[#00A859]">+{fmtNum(h.inserted)}</td>
                     <td className="text-right font-mono-num text-[#5E636E]">{fmtNum(h.updated)}</td>
+                    <td className="text-right">
+                      {h.id && h.has_file ? (
+                        <button
+                          onClick={() => downloadUpload(h)}
+                          className="p-1.5 rounded hover:bg-[#E0EAFF] transition-colors text-[#0055FF]"
+                          title={`Download the original file (${h.filename})`}
+                          data-testid={`upload-download-${h.id}`}
+                        >
+                          <Download size={14} strokeWidth={1.75} />
+                        </button>
+                      ) : (
+                        <span className="text-xs text-[#D5D7DC]" title={h.id ? "Original file not stored — this upload predates file retention" : "—"}>—</span>
+                      )}
+                    </td>
                     <td className="text-right">
                       {h.id ? (
                         <button

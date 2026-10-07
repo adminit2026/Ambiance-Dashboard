@@ -56,7 +56,7 @@ export default function Orders() {
             <button disabled={(page + 1) * limit >= data.total} onClick={() => setPage((p) => p + 1)} className="btn-secondary disabled:opacity-50" data-testid="orders-next">Next</button>
           </div>
         </div>
-        <div className="surface overflow-x-auto">
+        <div className="surface sticky-wrap">
           <table className="dense w-full" data-testid="orders-table">
             <thead>
               <tr>

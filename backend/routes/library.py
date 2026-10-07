@@ -179,7 +179,8 @@ async def loss_makers(
     async for o in db.orders.find(
         line_match,
         {"sku": 1, "marketplace": 1, "quantity": 1, "line_total_eur": 1,
-         "shipping_cost_eur": 1, "order_id": 1, "product_name": 1},
+         "shipping_cost_eur": 1, "order_id": 1, "product_name": 1,
+         "ean": 1, "order_date_iso": 1},
     ):
         sku = o.get("sku")
         if not sku:
@@ -192,6 +193,7 @@ async def loss_makers(
         d = grouped.setdefault(key, {
             "sku": sku, "mk": mk, "product_name": o.get("product_name") or "",
             "units": 0, "revenue": 0.0, "ship_income": 0.0, "orders": set(),
+            "ean": "", "recent_date": "",
         })
         d["units"] += qty
         d["revenue"] += rev
@@ -199,6 +201,11 @@ async def loss_makers(
         d["orders"].add(o.get("order_id"))
         if not d["product_name"] and o.get("product_name"):
             d["product_name"] = o.get("product_name")
+        if not d["ean"] and o.get("ean"):
+            d["ean"] = str(o.get("ean")).strip()
+        od = o.get("order_date_iso") or ""
+        if od and od > d["recent_date"]:
+            d["recent_date"] = od
 
     # Load ALL cost rows so resolve_cost() can prefix-fallback from variant → group.
     costs_map = {c["sku"]: c async for c in db.costs.find({}, {"_id": 0, "sku": 1, "cost_per_unit": 1, "shipping_cost": 1, "currency": 1})}
@@ -259,6 +266,8 @@ async def loss_makers(
             margin_pct = (net_per_unit / avg_price_ht * 100.0) if avg_price_ht > 0 else 0.0
             out.append({
                 "sku": sku,
+                "ean": d.get("ean") or "",
+                "recent_date": (d.get("recent_date") or "")[:10],  # YYYY-MM-DD
                 "marketplace": mk,
                 "product_name": d.get("product_name") or "",
                 "orders": len(d["orders"]),
