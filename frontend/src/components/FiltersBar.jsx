@@ -67,10 +67,21 @@ export function useFilters(initial = {}) {
 
 export default function FiltersBar({ filters, setFilters, showSku = true, rightSlot = null }) {
   const [marketplaces, setMarketplaces] = useState([]);
+  const [draft, setDraft] = useState({ from: filters.date_from, to: filters.date_to });
   const { t } = useT();
   useEffect(() => {
     api.get("/marketplaces").then((r) => setMarketplaces(r.data)).catch(() => {});
   }, []);
+  useEffect(() => {
+    setDraft({ from: filters.date_from, to: filters.date_to });
+  }, [filters.date_from, filters.date_to]);
+
+  const datesDirty = draft.from !== filters.date_from || draft.to !== filters.date_to;
+  const datesValid = !!draft.from && !!draft.to && draft.from <= draft.to;
+  const applyDates = () => {
+    if (datesDirty && datesValid) setFilters({ ...filters, date_from: draft.from, date_to: draft.to });
+  };
+  const onDateKey = (e) => { if (e.key === "Enter") applyDates(); };
 
   const toggleMk = (mk) => {
     const list = filters.marketplaces ? filters.marketplaces.split(",") : [];
@@ -102,8 +113,9 @@ export default function FiltersBar({ filters, setFilters, showSku = true, rightS
             type="date"
             data-testid="filter-date-from"
             className="in"
-            value={filters.date_from}
-            onChange={(e) => setFilters({ ...filters, date_from: e.target.value })}
+            value={draft.from}
+            onChange={(e) => setDraft((d) => ({ ...d, from: e.target.value }))}
+            onKeyDown={onDateKey}
           />
         </div>
         <div className="flex flex-col">
@@ -112,9 +124,24 @@ export default function FiltersBar({ filters, setFilters, showSku = true, rightS
             type="date"
             data-testid="filter-date-to"
             className="in"
-            value={filters.date_to}
-            onChange={(e) => setFilters({ ...filters, date_to: e.target.value })}
+            value={draft.to}
+            onChange={(e) => setDraft((d) => ({ ...d, to: e.target.value }))}
+            onKeyDown={onDateKey}
           />
+        </div>
+        <div className="flex flex-col">
+          <label className="eyebrow mb-1 invisible">Apply</label>
+          <button
+            type="button"
+            data-testid="filter-date-apply"
+            onClick={applyDates}
+            disabled={!datesDirty || !datesValid}
+            title={!datesValid ? "'From' must be on or before 'To'" : undefined}
+            className="pill transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            style={datesDirty && datesValid ? { background: "#0055FF", color: "white", borderColor: "transparent" } : {}}
+          >
+            {t("filters.apply") || "Apply"}
+          </button>
         </div>
         <div className="flex flex-col">
           <label className="eyebrow mb-1">{t("filters.presets") || "Quick range"}</label>

@@ -16,7 +16,7 @@ export default function Orders() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(filters), page]);
 
-  useEffect(() => { setPage(0); }, [JSON.stringify(filters)]);
+  const applyFilters = (f) => { setPage(0); setFilters(f); };
 
   const exportXlsx = async () => {
     const token = localStorage.getItem("ambiance_token");
@@ -36,7 +36,7 @@ export default function Orders() {
       <PageHeader kicker="Records" title="Orders & Settlements" />
       <FiltersBar
         filters={filters}
-        setFilters={setFilters}
+        setFilters={applyFilters}
         rightSlot={
           <button onClick={exportXlsx} className="btn-primary flex items-center gap-2" data-testid="export-csv-button">
             <Download size={14} /> Export Excel
