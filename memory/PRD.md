@@ -119,3 +119,9 @@ CDiscount, Maison, Leroy Merlin, Mano Mano (was MONECHELLE), PinkConnect Veepee 
 - Amazon Delivery: same Apply pattern, default today..+60 days (local dates). Library unchanged (instant on-screen search).
 - api.js: `bumpFilterVersion()` on Apply drops late responses from older filtered requests.
 - Tested: iteration_18 (100%).
+
+## 2026-06 — Month-on-Month Sales Evolution (Dashboard bottom)
+- `components/MonthlyEvolution.jsx`: Jan–Dec turnover line for the current year (current month = month to date, future months not plotted), "Show Y-1" toggle (dashed orange line, tooltip with both years + % change). Toggling fetches nothing new.
+- A single `/dashboard/trend?granularity=month` request covers Y-1 Jan 1 through today; it uses ONLY the applied marketplace filter (user choice) and refreshes only on Apply. Months with no sales show as gaps ("No sales data").
+- api.js `noStaleGuard` flag; the component cancels outdated requests itself.
+- Tested: iteration_19/20.

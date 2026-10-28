@@ -73,10 +73,10 @@ export function MonthlyEvolution({ marketplaces }) {
           <div className="h-[300px] flex items-center justify-center text-sm text-[#5E636E]" data-testid="mom-loading">Loading…</div>
         ) : (
           <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={data} margin={{ left: 10, right: 10 }} data-testid="mom-chart">
+            <LineChart data={data} margin={{ top: 16, left: 10, right: 10 }} data-testid="mom-chart">
               <CartesianGrid stroke="#E5E7EB" vertical={false} />
               <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#5E636E" }} stroke="#E5E7EB" />
-              <YAxis tick={{ fontSize: 11, fill: "#5E636E" }} stroke="#E5E7EB" tickFormatter={(v) => `€${v}`} />
+              <YAxis tick={{ fontSize: 11, fill: "#5E636E" }} stroke="#E5E7EB" tickFormatter={(v) => `€${v}`} domain={[0, (max) => Math.ceil(max * 1.1)]} />
               <Tooltip filterNull={false} content={<EvolutionTooltip year={year} showPrev={showPrev} curMonth={curMonth} />} />
               <Legend wrapperStyle={{ fontSize: 12 }} />
               <Line type="monotone" dataKey="cur" name={`${year}`} stroke="#0055FF" strokeWidth={2.5} dot={{ r: 3 }} connectNulls={false} />

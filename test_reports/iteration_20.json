@@ -1,0 +1,20 @@
+{
+  "summary": "Frontend retest of the Month-on-Month Sales Evolution chart. I seeded data with seed_iter19.py, tested, then cleaned it up (orders back to 0). PASSING: (1) Fix 1 – the tooltip now shows for gap and future months. With Y-1 OFF: Mar/Jun show '2026: No sales data' and Nov/Dec show 'Not reached yet'. With Y-1 ON: Jun shows 'No sales data' for both years, Nov shows 'Not reached yet' and '2025: No sales data', and Dec shows 'Not reached yet' and '2025: €60'. The % changes are correct: Jan +87.5%, Apr -20.0%, Oct -17.5%. (2) Fix 2 – I delayed the month response by 5s, then applied a SKU filter while the request was in flight. mom-loading is gone after 8s and the chart shows correct data (Jan €150, Oct €330). (3) Rapid Apply: BOL.COM then Kaufland, both delayed. The chart ends showing Kaufland data (Jan €50, Apr €80, Oct €30, Feb 'No sales data'). (4) Toggling Y-1 fires 0 requests, and the Y-1 dots look solid in the screenshot. (5) Regression: a pending pill or typed SKU fires 0 requests. A marketplace Apply fires 1 month request with marketplaces=Kaufland. A SKU-only Apply fires 0 month requests. No page errors. FAILING: Y-axis headroom is NOT fixed. The YAxis has no domain or padding, so the top data point still sits on the top edge and is half-clipped (2025 Oct €400 with Y-1 on; Kaufland Apr €80).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "MoM chart", "issues": ["Y-axis headroom is missing. In MonthlyEvolution.jsx the <YAxis> has no domain or padding, so when the max value lands on a round tick (€400, €80) the top dot is clipped at the top edge. Fix: add domain={[0, (max) => Math.ceil(max * 1.1)]}, or padding={{ top: 10 }} on YAxis / margin top on LineChart."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/seed_iter19.py"],
+  "action_items": ["Add Y-axis headroom to the MoM chart (YAxis domain or padding, or LineChart margin.top) so the top dot is not clipped"],
+  "critical_code_review_comments": ["Using noStaleGuard plus a local cancelled flag is the right pattern. The two-fix design is sound.", "The review request says the Y-axis headroom was added, but MonthlyEvolution.jsx has no such change."],
+  "updated_files": ["/app/test_reports/iteration_20.json"],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "~90% (both bug fixes and all regressions pass; Y-axis headroom not implemented)"},
+  "seed_data_creation": "Seeded with seed_iter19.py and removed it with clean (DB has 0 orders).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The system clock is already 2026-10-28. Hover a month using the x of the .recharts-xAxis tick at the vertical middle of .recharts-cartesian-grid. Delay the month request with page.route('**granularity=month**')."
+}
