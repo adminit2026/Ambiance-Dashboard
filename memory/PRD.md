@@ -104,3 +104,11 @@ CDiscount, Maison, Leroy Merlin, Mano Mano (was MONECHELLE), PinkConnect Veepee 
 
 ## Credentials
 - admin@ambiancesticker.com / Ambiance2026!
+
+## 2026-06 — Filter performance fix (double refresh)
+- From/To dates are kept as a draft and only load data on **Apply** (or Enter); presets still apply instantly. Apply is disabled when From > To.
+- `api.js`: all GET requests are deduplicated while in flight and cached for 60s (key = token + url + sorted params); any POST/PUT/DELETE clears the cache; each caller gets its own copy of the data.
+- SKU filter input waits 400ms after typing stops before loading (5 requests instead of 25 for "AMB-T").
+- Orders: a filter change resets to page 0 with a single request (previously 2).
+- Tested: iteration_17 (100% frontend).
+- Possible pre-existing glitch reported by the tester but not checked (DB empty): the Marketplaces page card looked blank when a marketplace pill was selected.

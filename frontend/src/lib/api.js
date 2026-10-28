@@ -17,13 +17,13 @@ api.get = (url, config = {}) => {
   const params = Object.entries(config.params || {}).sort(([a], [b]) => a.localeCompare(b));
   const key = `${localStorage.getItem("ambiance_token") || ""}|${url}|${JSON.stringify(params)}`;
   const hit = getCache.get(key);
-  if (hit && Date.now() - hit.t < CACHE_TTL_MS) return hit.p;
+  if (hit && Date.now() - hit.t < CACHE_TTL_MS) return hit.p.then((r) => ({ ...r, data: structuredClone(r.data) }));
   const p = rawGet(url, config).catch((e) => {
     getCache.delete(key);
     throw e;
   });
   getCache.set(key, { t: Date.now(), p });
-  return p;
+  return p.then((r) => ({ ...r, data: structuredClone(r.data) }));
 };
 
 api.interceptors.request.use((cfg) => {

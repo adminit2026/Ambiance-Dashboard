@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import api from "@/lib/api";
 import { useT } from "@/lib/i18n";
 
@@ -82,6 +82,17 @@ export default function FiltersBar({ filters, setFilters, showSku = true, rightS
     if (datesDirty && datesValid) setFilters({ ...filters, date_from: draft.from, date_to: draft.to });
   };
   const onDateKey = (e) => { if (e.key === "Enter") applyDates(); };
+
+  const [skuDraft, setSkuDraft] = useState(filters.sku);
+  const filtersRef = useRef(filters);
+  filtersRef.current = filters;
+  useEffect(() => { setSkuDraft(filters.sku); }, [filters.sku]);
+  useEffect(() => {
+    if (skuDraft === filtersRef.current.sku) return;
+    const id = setTimeout(() => setFilters({ ...filtersRef.current, sku: skuDraft }), 400);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [skuDraft]);
 
   const toggleMk = (mk) => {
     const list = filters.marketplaces ? filters.marketplaces.split(",") : [];
@@ -170,8 +181,8 @@ export default function FiltersBar({ filters, setFilters, showSku = true, rightS
               placeholder="e.g. col-lam-"
               data-testid="filter-sku"
               className="in w-44"
-              value={filters.sku}
-              onChange={(e) => setFilters({ ...filters, sku: e.target.value })}
+              value={skuDraft}
+              onChange={(e) => setSkuDraft(e.target.value)}
             />
           </div>
         )}

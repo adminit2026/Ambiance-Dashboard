@@ -1,0 +1,29 @@
+{
+  "summary": "Frontend-only test of date Apply button + api.get 60s cache/in-flight dedupe + Orders page reset. Used Playwright request listeners to count XHR/fetch calls. All requested features PASS: typing From/To fires 0 requests; Apply disabled when unchanged, enabled+blue (rgb(0,85,255)) when changed, disabled when From>To; Enter applies; Apply fires exactly 5 dashboard requests (summary, trend, marketplace-breakdown, top-skus revenue + units), no duplicates; presets fire one set of 5 and update inputs (MTD -> 2026-10-01..2026-10-27); revisiting a cached range = 0 requests with identical KPI figures (YTD EUR1,600 -> Today EUR0 -> YTD EUR1,600); navigating away/back without writes = 0 requests; after PUT /exchange-rates in Settings, the dashboard refetched all 5; Orders on page 3 + marketplace pill = 1 /api/orders request with skip=0, page shows 1; date Apply and stock toggle on page 2 also give a single skip=0 request; FR label 'Appliquer'. Regression on Dashboard, Products, Loss Makers, P&L, Returns, Prices, Customers, HeatMap, Marketplaces: pills, stock-only and SKU filter all send the right params; typing a date fires 0 requests and Apply sends one set; no page errors. Note: the browser/system clock is 2026-10-27.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "SKU filter typing (all pages)", "issue": "The SKU input is not debounced. Typing 'AMB-T' on the Dashboard fired 25 /api/dashboard requests (5 per keystroke). This was outside the requested scope but adds to the same lag the user reported. Suggest debouncing it by about 300ms or putting it behind the Apply button.", "affected_selectors": ["[data-testid='filter-sku']"]}
+    ],
+    "design_issues": [
+      {"screen": "Marketplaces page cards", "issues": ["Seen in a screenshot only, not investigated: with BOL.COM selected, the first marketplace card showed an empty label and no value (only the colour dot). Could be a selected-state contrast/render glitch, possibly pre-existing."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: debounce the filter-sku input in FiltersBar.jsx to avoid per-keystroke request bursts",
+    "Optional: check the Marketplaces page card that renders blank when a pill is selected"
+  ],
+  "critical_code_review_comments": [
+    "api.js cache returns the same shared response object to every caller. If any page mutates r.data in place (sort/push), the cached copy is changed for later readers. Worth checking, or returning a clone.",
+    "The cache key uses the token from localStorage. If a session relies only on the cookie, the key prefix is empty, which is fine within one tab, but logout/login does clear the cache because login is a POST.",
+    "The FiltersBar draft sync effect correctly resets the draft when presets change the dates."
+  ],
+  "updated_files": ["/app/test_reports/iteration_17.json"],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100%"},
+  "seed_data_creation": "Temporarily inserted 160 orders (source='TEST_seed', line_key TEST_LK_*, BOL.COM/Kaufland, 2026-01-05..~2026-06-12) to test Orders pagination; deleted after testing. The orders collection was empty (0) before and after.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "The DB has 0 orders, so seed temporary orders (with a unique line_key, because of the line_key_1 unique index) to test data-dependent flows. The browser clock is 2026-10-27, so YTD = 2026-01-01..2026-10-27. Count requests with page.on('request') filtered by /api/."
+}
