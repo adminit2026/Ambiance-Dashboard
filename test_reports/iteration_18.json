@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only test of 'all filters pending until Apply' + default last 7 days, using Playwright request listeners. Browser clock: 2026-10-28. Seeded 120 temporary orders and deleted them afterwards. ALL requested features PASS. (1) All 10 FiltersBar views (Dashboard via / and /dashboard, Marketplaces, Products, Prices, Loss Makers, Returns, Customers, P&L, Orders, Heat Map) auto-load with date_from=2026-10-22 and date_to=2026-10-28 without any Apply click. Last 7d is highlighted blue, there are no duplicate requests, and Apply starts disabled. (2) Changing a preset, a marketplace pill, Select all, Deselect all, the SKU box, Stock or From/To fired 0 data requests on every view, and the KPIs stayed the same. Apply turns enabled and blue (rgb(0,85,255)). (3) One Apply sends exactly one set of requests carrying all the pending values: Dashboard 5, Marketplaces 3, every other view 1. In the test that set was date_from=2026-09-29, marketplaces=Kaufland, sku=AMB- and stock_only=true. Apply is disabled again afterwards. (4) Enter in the SKU and date inputs applies. (5) From>To keeps Apply disabled, and Enter with an invalid range fires nothing. (6) If you leave a view with unapplied changes (Stock + From=2026-01-01), the next view starts clean on last 7 days with no stock_only. (7) Amazon Delivery defaults to 2026-10-28..2026-12-27. Pending changes fire 0 requests, From>To disables Apply, and Apply/Enter sends one /api/dashboard/amazon-delivery request with delivery_from, delivery_to and sku. (8) Library loads (2179 rows), and typing 'col-lam' in search filters instantly to 131 rows with 0 requests. (9) Orders: going to page 2 sends skip=50. Applying a pill + stock on page 2 sends one request with skip=0 and the page shows 1. Excel export downloads with the applied params. (10) Cache: re-applying an earlier combination fired 0 requests and showed the same KPI. (11) Stale guard: the 30d response was delayed 5s via page.route, and Last 90d was applied while it was pending. The previous KPI stayed visible in the meantime, and the final KPI was the 90d figure (EUR16,760), so the delayed 30d response did not override it. No page errors.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/dashboard/marketplace-country-breakdown", "issue": "Returns 500 KeyError: 'country' (routes/dashboard.py:368, r['_id']['country']) when matched orders have no country field. Found with seed docs that lacked country. Real uploads probably always set it, but use r['_id'].get('country') to be safe."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Dashboard trend/mix charts", "issues": ["CDiscount and Kaufland use very similar reds, so they are hard to tell apart in the trend legend and the donut"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/seed_iter18.py"],
+  "action_items": [
+    "Optional: AmazonDelivery.jsx isoToday/isoPlusDays use toISOString() (UTC). Users east of UTC get yesterday's date between local midnight and UTC midnight, which is not consistent with FiltersBar's local isoDate. Use local date formatting.",
+    "Optional: harden dashboard.py:368 country lookup with .get()"
+  ],
+  "critical_code_review_comments": [
+    "api.js stale guard: a dropped response returns a never-resolving promise, so the .finally(() => setLoading(false)) in pages never runs for that request. The newer request resets loading anyway, so this is fine in practice, but be aware of it.",
+    "The stale guard only applies to requests whose params contain date_from or delivery_from. Library and marketplaces requests are not guarded, which is correct.",
+    "FiltersBar resyncs the pending state from the applied filters by JSON key. Pending state is local, so it is correctly discarded when you navigate."
+  ],
+  "updated_files": ["/app/backend/tests/seed_iter18.py", "/app/test_reports/iteration_18.json"],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100%"},
+  "seed_data_creation": "Inserted 120 orders (_test_seed18=True, line_key TEST18_LK_*, BOL.COM/Kaufland/Cdiscount, last 40 days, with country) via `python /app/backend/tests/seed_iter18.py seed`. Deleted with `clean`. The orders collection is back to 0.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "The DB has 0 orders. Use /app/backend/tests/seed_iter18.py seed|clean, and include a country field. Browser clock is 2026-10-28, so last7 = 2026-10-22..2026-10-28. Count requests with page.on('request') filtered to xhr/fetch /api/ and excluding /api/marketplaces. The Orders page has no sorting controls."
+}

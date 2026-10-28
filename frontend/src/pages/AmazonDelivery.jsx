@@ -5,14 +5,12 @@ import { fmtEur, fmtNum } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { Truck } from "lucide-react";
 
-function isoToday() {
-  return new Date().toISOString().slice(0, 10);
-}
 function isoPlusDays(days) {
   const d = new Date();
   d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
+const isoToday = () => isoPlusDays(0);
 
 export default function AmazonDelivery() {
   const { t } = useT();

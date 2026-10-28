@@ -112,3 +112,10 @@ CDiscount, Maison, Leroy Merlin, Mano Mano (was MONECHELLE), PinkConnect Veepee 
 - Orders: a filter change resets to page 0 with a single request (previously 2).
 - Tested: iteration_17 (100% frontend).
 - Possible pre-existing glitch reported by the tester but not checked (DB empty): the Marketplaces page card looked blank when a marketplace pill was selected.
+
+## 2026-06 — All filters wait for Apply
+- FiltersBar keeps every filter (dates, presets, marketplaces, SKU, Stock) as a local pending copy; the page only sees changes on Apply/Enter. Apply is enabled only when pending differs from applied.
+- Default range on every view: last 7 days including today (new "Last 7d" preset).
+- Amazon Delivery: same Apply pattern, default today..+60 days (local dates). Library unchanged (instant on-screen search).
+- api.js: `bumpFilterVersion()` on Apply drops late responses from older filtered requests.
+- Tested: iteration_18 (100%).
