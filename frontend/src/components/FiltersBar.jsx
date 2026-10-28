@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import api from "@/lib/api";
+import { useEffect, useState } from "react";
+import api, { bumpFilterVersion } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 
 function isoDate(d) {
@@ -27,6 +27,9 @@ function presetRange(key) {
       return { from: isoDate(new Date(today.getFullYear(), today.getMonth(), 1)), to: isoDate(today) };
     case "ytd":
       return { from: isoDate(new Date(today.getFullYear(), 0, 1)), to: isoDate(today) };
+    case "last7":
+      start.setDate(today.getDate() - 6);
+      return { from: isoDate(start), to: isoDate(today) };
     case "last30":
       start.setDate(today.getDate() - 29);
       return { from: isoDate(start), to: isoDate(today) };
@@ -42,6 +45,7 @@ const PRESETS = [
   { key: "today", labelKey: "filters.preset_today", fallback: "Today" },
   { key: "wtd", labelKey: "filters.preset_wtd", fallback: "WTD" },
   { key: "mtd", labelKey: "filters.preset_mtd", fallback: "MTD" },
+  { key: "last7", labelKey: "filters.preset_last7", fallback: "Last 7d" },
   { key: "last30", labelKey: "filters.preset_last30", fallback: "Last 30d" },
   { key: "last90", labelKey: "filters.preset_last90", fallback: "Last 90d" },
   { key: "ytd", labelKey: "filters.preset_ytd", fallback: "YTD" },
@@ -49,9 +53,10 @@ const PRESETS = [
 
 export function useFilters(initial = {}) {
   const today = new Date();
-  const yearStart = new Date(today.getFullYear(), 0, 1);
+  const weekStart = new Date(today);
+  weekStart.setDate(today.getDate() - 6);
   const [filters, setFilters] = useState({
-    date_from: initial.date_from || isoDate(yearStart),
+    date_from: initial.date_from || isoDate(weekStart),
     date_to: initial.date_to || isoDate(today),
     marketplaces: initial.marketplaces || "",
     sku: initial.sku || "",
@@ -65,34 +70,28 @@ export function useFilters(initial = {}) {
   return { filters, setFilters, params };
 }
 
-export default function FiltersBar({ filters, setFilters, showSku = true, rightSlot = null }) {
+// `filters` here is the pending selection; nothing reaches the page until Apply.
+export default function FiltersBar({ filters: applied, setFilters: commit, showSku = true, rightSlot = null }) {
   const [marketplaces, setMarketplaces] = useState([]);
-  const [draft, setDraft] = useState({ from: filters.date_from, to: filters.date_to });
+  const [filters, setFilters] = useState(applied);
   const { t } = useT();
   useEffect(() => {
     api.get("/marketplaces").then((r) => setMarketplaces(r.data)).catch(() => {});
   }, []);
+  const appliedKey = JSON.stringify(applied);
   useEffect(() => {
-    setDraft({ from: filters.date_from, to: filters.date_to });
-  }, [filters.date_from, filters.date_to]);
-
-  const datesDirty = draft.from !== filters.date_from || draft.to !== filters.date_to;
-  const datesValid = !!draft.from && !!draft.to && draft.from <= draft.to;
-  const applyDates = () => {
-    if (datesDirty && datesValid) setFilters({ ...filters, date_from: draft.from, date_to: draft.to });
-  };
-  const onDateKey = (e) => { if (e.key === "Enter") applyDates(); };
-
-  const [skuDraft, setSkuDraft] = useState(filters.sku);
-  const filtersRef = useRef(filters);
-  filtersRef.current = filters;
-  useEffect(() => { setSkuDraft(filters.sku); }, [filters.sku]);
-  useEffect(() => {
-    if (skuDraft === filtersRef.current.sku) return;
-    const id = setTimeout(() => setFilters({ ...filtersRef.current, sku: skuDraft }), 400);
-    return () => clearTimeout(id);
+    setFilters(applied);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [skuDraft]);
+  }, [appliedKey]);
+
+  const dirty = JSON.stringify(filters) !== appliedKey;
+  const datesValid = !!filters.date_from && !!filters.date_to && filters.date_from <= filters.date_to;
+  const apply = () => {
+    if (!dirty || !datesValid) return;
+    bumpFilterVersion();
+    commit(filters);
+  };
+  const onEnter = (e) => { if (e.key === "Enter") apply(); };
 
   const toggleMk = (mk) => {
     const list = filters.marketplaces ? filters.marketplaces.split(",") : [];
@@ -124,9 +123,9 @@ export default function FiltersBar({ filters, setFilters, showSku = true, rightS
             type="date"
             data-testid="filter-date-from"
             className="in"
-            value={draft.from}
-            onChange={(e) => setDraft((d) => ({ ...d, from: e.target.value }))}
-            onKeyDown={onDateKey}
+            value={filters.date_from}
+            onChange={(e) => setFilters({ ...filters, date_from: e.target.value })}
+            onKeyDown={onEnter}
           />
         </div>
         <div className="flex flex-col">
@@ -135,9 +134,9 @@ export default function FiltersBar({ filters, setFilters, showSku = true, rightS
             type="date"
             data-testid="filter-date-to"
             className="in"
-            value={draft.to}
-            onChange={(e) => setDraft((d) => ({ ...d, to: e.target.value }))}
-            onKeyDown={onDateKey}
+            value={filters.date_to}
+            onChange={(e) => setFilters({ ...filters, date_to: e.target.value })}
+            onKeyDown={onEnter}
           />
         </div>
         <div className="flex flex-col">
@@ -145,11 +144,11 @@ export default function FiltersBar({ filters, setFilters, showSku = true, rightS
           <button
             type="button"
             data-testid="filter-date-apply"
-            onClick={applyDates}
-            disabled={!datesDirty || !datesValid}
+            onClick={apply}
+            disabled={!dirty || !datesValid}
             title={!datesValid ? "'From' must be on or before 'To'" : undefined}
             className="pill transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-            style={datesDirty && datesValid ? { background: "#0055FF", color: "white", borderColor: "transparent" } : {}}
+            style={dirty && datesValid ? { background: "#0055FF", color: "white", borderColor: "transparent" } : {}}
           >
             {t("filters.apply") || "Apply"}
           </button>
@@ -181,8 +180,9 @@ export default function FiltersBar({ filters, setFilters, showSku = true, rightS
               placeholder="e.g. col-lam-"
               data-testid="filter-sku"
               className="in w-44"
-              value={skuDraft}
-              onChange={(e) => setSkuDraft(e.target.value)}
+              value={filters.sku}
+              onChange={(e) => setFilters({ ...filters, sku: e.target.value })}
+              onKeyDown={onEnter}
             />
           </div>
         )}

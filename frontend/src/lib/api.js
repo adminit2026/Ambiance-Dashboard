@@ -11,19 +11,30 @@ const api = axios.create({
 const CACHE_TTL_MS = 60000;
 const getCache = new Map();
 export const clearApiCache = () => getCache.clear();
+// Bumped on every filter Apply; filtered responses from an older Apply are dropped.
+let filterVersion = 0;
+export const bumpFilterVersion = () => { filterVersion += 1; };
+const isFiltered = (p = {}) => "date_from" in p || "delivery_from" in p;
 const rawGet = api.get.bind(api);
 api.get = (url, config = {}) => {
   if (config.responseType === "blob" || config.noCache) return rawGet(url, config);
   const params = Object.entries(config.params || {}).sort(([a], [b]) => a.localeCompare(b));
   const key = `${localStorage.getItem("ambiance_token") || ""}|${url}|${JSON.stringify(params)}`;
+  const v = filterVersion;
+  const stale = () => isFiltered(config.params) && v !== filterVersion;
+  const deliver = (p) =>
+    p.then(
+      (r) => (stale() ? new Promise(() => {}) : { ...r, data: structuredClone(r.data) }),
+      (e) => (stale() ? new Promise(() => {}) : Promise.reject(e))
+    );
   const hit = getCache.get(key);
-  if (hit && Date.now() - hit.t < CACHE_TTL_MS) return hit.p.then((r) => ({ ...r, data: structuredClone(r.data) }));
+  if (hit && Date.now() - hit.t < CACHE_TTL_MS) return deliver(hit.p);
   const p = rawGet(url, config).catch((e) => {
     getCache.delete(key);
     throw e;
   });
   getCache.set(key, { t: Date.now(), p });
-  return p.then((r) => ({ ...r, data: structuredClone(r.data) }));
+  return deliver(p);
 };
 
 api.interceptors.request.use((cfg) => {

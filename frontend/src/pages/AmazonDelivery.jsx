@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import PageHeader from "@/components/PageHeader";
-import api from "@/lib/api";
+import api, { bumpFilterVersion } from "@/lib/api";
 import { fmtEur, fmtNum } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { Truck } from "lucide-react";
@@ -21,24 +21,32 @@ export default function AmazonDelivery() {
   const [sku, setSku] = useState("");
   const [data, setData] = useState({ totals: {}, timeline: [], pos: [] });
   const [loading, setLoading] = useState(false);
+  const [applied, setApplied] = useState({ from: isoToday(), to: isoPlusDays(60), sku: "" });
+  const dirty = from !== applied.from || to !== applied.to || sku !== applied.sku;
+  const valid = !from || !to || from <= to;
+  const apply = () => {
+    if (!dirty || !valid) return;
+    bumpFilterVersion();
+    setApplied({ from, to, sku });
+  };
+  const onEnter = (e) => { if (e.key === "Enter") apply(); };
 
   const load = () => {
     setLoading(true);
     const params = {};
-    if (from) params.delivery_from = from;
-    if (to) params.delivery_to = to;
-    if (sku) params.sku = sku;
+    if (applied.from) params.delivery_from = applied.from;
+    if (applied.to) params.delivery_to = applied.to;
+    if (applied.sku) params.sku = applied.sku;
     api
       .get("/dashboard/amazon-delivery", { params })
       .then((r) => setData(r.data))
       .finally(() => setLoading(false));
   };
 
-  // Auto-load on mount and when range changes
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [from, to, sku]);
+  }, [applied]);
 
   const totals = data.totals || {};
   const timeline = data.timeline || [];
@@ -52,16 +60,26 @@ export default function AmazonDelivery() {
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex flex-col">
             <label className="eyebrow mb-1">{t("amazon.delivery_from")}</label>
-            <input type="date" className="in" value={from} onChange={(e) => setFrom(e.target.value)} data-testid="amazon-delivery-from" />
+            <input type="date" className="in" value={from} onChange={(e) => setFrom(e.target.value)} onKeyDown={onEnter} data-testid="amazon-delivery-from" />
           </div>
           <div className="flex flex-col">
             <label className="eyebrow mb-1">{t("amazon.delivery_to")}</label>
-            <input type="date" className="in" value={to} onChange={(e) => setTo(e.target.value)} data-testid="amazon-delivery-to" />
+            <input type="date" className="in" value={to} onChange={(e) => setTo(e.target.value)} onKeyDown={onEnter} data-testid="amazon-delivery-to" />
           </div>
           <div className="flex flex-col">
             <label className="eyebrow mb-1">{t("filters.sku")}</label>
-            <input type="text" placeholder="e.g. col-lam-" className="in w-44" value={sku} onChange={(e) => setSku(e.target.value)} data-testid="amazon-filter-sku" />
+            <input type="text" placeholder="e.g. col-lam-" className="in w-44" value={sku} onChange={(e) => setSku(e.target.value)} onKeyDown={onEnter} data-testid="amazon-filter-sku" />
           </div>
+          <button
+            type="button"
+            data-testid="amazon-filter-apply"
+            onClick={apply}
+            disabled={!dirty || !valid}
+            className="pill transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            style={dirty && valid ? { background: "#0055FF", color: "white", borderColor: "transparent" } : {}}
+          >
+            {t("filters.apply")}
+          </button>
           <div className="flex-1" />
           <div className="text-xs text-[#5E636E] max-w-md text-right">
             {t("amazon.help")}
