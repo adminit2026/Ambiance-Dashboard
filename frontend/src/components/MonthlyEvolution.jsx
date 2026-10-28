@@ -39,7 +39,11 @@ export function MonthlyEvolution({ marketplaces }) {
     const params = { date_from: `${year - 1}-01-01`, date_to: today, granularity: "month" };
     if (marketplaces) params.marketplaces = marketplaces;
     setRows(null);
-    api.get("/dashboard/trend", { params }).then((r) => setRows(r.data)).catch(() => setRows([]));
+    let cancelled = false;
+    api.get("/dashboard/trend", { params, noStaleGuard: true })
+      .then((r) => !cancelled && setRows(r.data))
+      .catch(() => !cancelled && setRows([]));
+    return () => { cancelled = true; };
   }, [marketplaces, year, today]);
 
   const data = useMemo(() => {
@@ -73,11 +77,11 @@ export function MonthlyEvolution({ marketplaces }) {
               <CartesianGrid stroke="#E5E7EB" vertical={false} />
               <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#5E636E" }} stroke="#E5E7EB" />
               <YAxis tick={{ fontSize: 11, fill: "#5E636E" }} stroke="#E5E7EB" tickFormatter={(v) => `€${v}`} />
-              <Tooltip content={<EvolutionTooltip year={year} showPrev={showPrev} curMonth={curMonth} />} />
+              <Tooltip filterNull={false} content={<EvolutionTooltip year={year} showPrev={showPrev} curMonth={curMonth} />} />
               <Legend wrapperStyle={{ fontSize: 12 }} />
               <Line type="monotone" dataKey="cur" name={`${year}`} stroke="#0055FF" strokeWidth={2.5} dot={{ r: 3 }} connectNulls={false} />
               {showPrev && (
-                <Line type="monotone" dataKey="prev" name={`${year - 1} (Y-1)`} stroke="#FF9900" strokeWidth={2} strokeDasharray="5 4" dot={{ r: 3 }} connectNulls={false} />
+                <Line type="monotone" dataKey="prev" name={`${year - 1} (Y-1)`} stroke="#FF9900" strokeWidth={2} strokeDasharray="5 4" dot={{ r: 3, strokeDasharray: "" }} connectNulls={false} />
               )}
             </LineChart>
           </ResponsiveContainer>

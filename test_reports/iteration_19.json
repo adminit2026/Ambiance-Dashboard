@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend test of the Month-on-Month Sales Evolution section, run with a browser clock of 2026-10-28. I seeded 14 temporary orders across BOL.COM and Kaufland in 2024-12, 2025 and 2026 using /app/backend/tests/seed_iter19.py, then deleted them (orders collection is back to 0). Results: (1) PASS – mom-evolution-section is the last element on the dashboard, below top-skus-section. (2) PASS – on load there is exactly one month request: date_from=2025-01-01, date_to=2026-10-28, granularity=month, with no sku or stock_only. (3) PASS – the monthly values match the seeded sums. For 2026: Jan 150, Feb 200, Apr 100, Oct 330 (labelled 'month to date'). For 2025: Jan 80, Mar 40, Apr 125, Oct 400, Dec 60. The 2024-12 order is excluded. Months without sales show as gaps, not zero, and Nov/Dec are not plotted. (4) PASS – the Y-1 toggle adds an orange #FF9900 dashed line and a '2025 (Y-1)' legend entry and removes them when turned off, with 0 network requests. (5) PASS – with Y-1 on, the % change is correct: Jan +87.5%, Apr -20.0%, Oct -17.5%. It is hidden when either year has no value. 'Not reached yet' (Dec) and 'No sales data' appear correctly. (6) FAIL – the tooltip does not appear at all when every plotted value for a month is null. This covers every gap or future month when Y-1 is off, and months where both years are empty when Y-1 is on. (7) PASS – a pending marketplace pill fires 0 requests. Apply fires one month request with marketplaces=Kaufland and correct values (Apr +220.0%). Applying a SKU or Stock change, or a date preset, fires 0 month requests, and the Y-1 toggle state is kept. (8) FAIL – the stale-response guard leaves the chart stuck: if any Apply happens while the month request is in flight, the chart stays on 'Loading…' forever. (9) At 390px width there is no horizontal overflow, but the fixed 240px sidebar leaves the chart only 150px wide, which is unusable. This is app-wide, not specific to this section. Other dashboard sections and requests are unchanged (7 requests on load), and there were no page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "MonthlyEvolution tooltip", "issue": "The tooltip does not render for months whose plotted values are all null. Recharts 3.6 Tooltip filterNull defaults to true, so payload is empty and EvolutionTooltip returns null. With Y-1 off, no gap or future month ever shows 'No sales data' or 'Not reached yet'. With Y-1 on, Nov and May–Sep (both years empty) show nothing. Fix: add filterNull={false} to <Tooltip>, or render from the label/index instead of payload.", "selector": "[data-testid='mom-tooltip']", "priority": "HIGH"},
+      {"component": "MonthlyEvolution data fetch vs api.js stale guard", "issue": "The month request includes date_from, so api.js isFiltered() treats it as a filtered request. Any Apply (bumpFilterVersion) while it is in flight, for example a SKU, Stock or date change that does not change marketplaces, makes deliver() return a never-resolving promise. The MonthlyEvolution effect does not re-run, so rows stays null and 'Loading…' is shown forever. Reproduced: delayed the month response 5s, typed SKU, clicked Apply, and mom-loading was still visible after 9s. Fix: pass a flag that opts out of the stale guard (e.g. config.noStaleGuard) for this call, or use a local cancelled flag in the effect instead of the global filterVersion.", "selector": "[data-testid='mom-loading']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Mobile 390px (app-wide)", "issues": ["Layout.jsx sidebar is a fixed w-[240px] with no collapse or drawer, so the main content, including the MoM chart, is only about 150px wide and the title wraps one word per line. Add a responsive sidebar (hidden or drawer below md)."]},
+      {"screen": "MoM chart", "issues": ["The Y-1 line's strokeDasharray is also applied to its dots, so they render as broken circles. Set dot={{ r: 3, strokeDasharray: '0' }}.", "The Y-axis domain ends exactly at the data max, so the top dot is clipped at the top edge (Kaufland Apr €80). Use domain={[0, 'auto']} with padding, or allowDataOverflow=false plus a top margin.", "Months with data surrounded by gaps render only as isolated dots. This is expected with connectNulls=false, but those points are small and easy to miss."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/seed_iter19.py"],
+  "action_items": [
+    "Add filterNull={false} to the MonthlyEvolution <Tooltip> so 'No sales data' and 'Not reached yet' show for empty and future months",
+    "Exempt the MoM /dashboard/trend call from the api.js filterVersion stale guard, or handle it locally, so an Apply during loading cannot leave it stuck on 'Loading…'",
+    "Optional: make the sidebar responsive for 390px; fix dashed dots on the Y-1 line; add Y-axis headroom"
+  ],
+  "critical_code_review_comments": [
+    "MonthlyEvolution's useEffect has no cancellation. Rapid marketplace Applies rely only on the global stale guard, which is also what causes the stuck-loading bug.",
+    "The pct calculation uses `prev ?`, which correctly skips prev=0. A month with sales of exactly 0 would be plotted as €0, which is fine.",
+    "`today` is derived from local time on each render; a tab left open past midnight will not refetch until remount. Acceptable."
+  ],
+  "updated_files": ["/app/backend/tests/seed_iter19.py", "/app/test_reports/iteration_19.json"],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "~78% (7/9 checks pass; tooltip-on-gaps and stale-guard stuck-loading fail)"},
+  "seed_data_creation": "14 orders (_test_seed19=True, line_key TEST19_LK_*) via `python /app/backend/tests/seed_iter19.py seed`, deleted with `clean`. The DB is back to 0 orders.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use seed_iter19.py seed|clean. Expected values: 2026 Jan150 Feb200 Apr100 Oct330; 2025 Jan80 Mar40 Apr125 Oct400 Dec60; Kaufland only: 2026 Jan50 Apr80 Oct30, 2025 Mar40 Apr25 Dec60. To hover a month, move the mouse to the x of .recharts-xAxis tick i at the vertical middle of .recharts-cartesian-grid. To reproduce stuck loading, delay the granularity=month response with page.route for 5s, then fill filter-sku and click filter-date-apply."
+}

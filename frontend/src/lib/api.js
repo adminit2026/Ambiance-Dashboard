@@ -21,7 +21,7 @@ api.get = (url, config = {}) => {
   const params = Object.entries(config.params || {}).sort(([a], [b]) => a.localeCompare(b));
   const key = `${localStorage.getItem("ambiance_token") || ""}|${url}|${JSON.stringify(params)}`;
   const v = filterVersion;
-  const stale = () => isFiltered(config.params) && v !== filterVersion;
+  const stale = () => !config.noStaleGuard && isFiltered(config.params) && v !== filterVersion;
   const deliver = (p) =>
     p.then(
       (r) => (stale() ? new Promise(() => {}) : { ...r, data: structuredClone(r.data) }),
