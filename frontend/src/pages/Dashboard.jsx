@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import PageHeader from "@/components/PageHeader";
 import FiltersBar, { useFilters } from "@/components/FiltersBar";
 import KpiCard from "@/components/KpiCard";
+import { MonthlyEvolution } from "@/components/MonthlyEvolution";
 import api from "@/lib/api";
 import { fmtEur, fmtNum, fmtPct, colorFor } from "@/lib/format";
 import {
@@ -149,7 +150,7 @@ export default function Dashboard() {
         </div>
       </section>
 
-      <section className="px-8 pt-0 pb-12 grid grid-cols-1 lg:grid-cols-2 gap-0 grid-borders" data-testid="top-skus-section">
+      <section className="px-8 pt-0 pb-6 grid grid-cols-1 lg:grid-cols-2 gap-0 grid-borders" data-testid="top-skus-section">
         <TopSkuList
           testId="top-skus-revenue"
           eyebrow="Top performers"
@@ -169,6 +170,7 @@ export default function Dashboard() {
           formatter={fmtNum}
         />
       </section>
+      <MonthlyEvolution marketplaces={filters.marketplaces} />
     </div>
   );
 }
