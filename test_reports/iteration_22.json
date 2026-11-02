@@ -1,0 +1,25 @@
+{
+  "summary": "Frontend-only test of the Aggregate Dashboard Top 20 SKU YoY comparison (TopSkuComparison.jsx). Seeded 65 order lines in Oct 2026 and Oct 2025 (15 RETAINED, 5 NEW, 5 DROPPED, 10 fillers, 1 unit-heavy SKU, plus out-of-range rows) and checked every row of cmp-revenue and cmp-units against an independently computed expectation. All checks passed: (1) section order is top-skus-section, then top-sku-comparison-section, then mom-evolution-section, and cmp-periods reads '01–31 Oct 2026 vs 01–31 Oct 2025'. (2) Initial load and each Apply send exactly 2 limit=5000 requests (current range and range minus 1 year) with the same marketplaces/sku/stock_only params; 0 requests while filters are only pending (dates, marketplace, stock, sku). (3) Ranks, values, YoY %, status and pill colours (NEW #00A859, DROPPED #E53935, RETAINED #0055FF) are correct for 25/25 rows in both tables. (4) TST-N01 (NEW) shows its real previous rank 31, €5 and +23640.0%; TST-D01 (DROPPED) shows current rank 32, €3, -99.5%; SKUs with no sales show '—' and a blank YoY. (5) Feb 29 range 2028-02-01..29 compares with 2027-02-01..28. (6) Existing Top 20 tables (20 rows each, limit=20 requests unchanged), KPIs and MoM section are still present. Seed data was cleaned up (DB back to 0 orders).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_iter22.py", "/app/backend/tests/expected_iter22.py"],
+  "action_items": [
+    "Optional: guard TopSkuComparison against stale responses. Use an ignore flag or AbortController in the useEffect cleanup so that a slow earlier Apply cannot overwrite a newer one.",
+    "Optional: show an error state instead of silently rendering 'No data' when a top-skus request fails (the .catch sets empty arrays)."
+  ],
+  "critical_code_review_comments": [
+    "Units ranking is computed client-side from a list fetched with sort_by=revenue&limit=5000. If a period ever has more than 5000 SKUs, the cut is made by revenue, so high-unit, low-revenue SKUs could be missing from the units ranking. Consider a larger limit or a dedicated param.",
+    "Tied values get sequential ranks based on the order of the revenue-sorted list, not dense or shared ranks. This is acceptable, but tied SKUs at the rank-20 boundary are chosen arbitrarily.",
+    "YoY shows -100.0% when the current value is 0 and the previous value is > 0. This matches the rule 'blank only when previous is 0/none'."
+  ],
+  "updated_files": ["/app/backend/tests/seed_iter22.py", "/app/backend/tests/expected_iter22.py"],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100%"},
+  "seed_data_creation": "Ran 'python /app/backend/tests/seed_iter22.py seed', then 'clean'. Docs are flagged _test_seed22 and the DB is back to 0 orders.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Browser clock in the playwright tool is about 2026-11-02, so the default range on load is 27 Oct – 02 Nov 2026. expected_iter22.py prints the expected rows as JSON (optional arg: marketplaces). Python round() is banker's rounding, so it can differ from JS toFixed on .x5 values (e.g. -31.25). Filler SKUs tie on units, so their order under the BOL.COM filter is arbitrary."
+}

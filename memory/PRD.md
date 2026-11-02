@@ -130,3 +130,6 @@ CDiscount, Maison, Leroy Merlin, Mano Mano (was MONECHELLE), PinkConnect Veepee 
 - The upload doc stores `order_date_min/max` (YYYY-MM-DD, from the parsed order dates) at upload time. At startup, a background task fills them in once for older order uploads that have a stored file (`backfill_upload_date_ranges`); uploads with no stored file show N/A (user choice), and so do cost uploads.
 - The frontend formats them with `fmtDateRange` in format.js. Tested: iteration_21.
 - KNOWN (pre-existing, not changed): core.parse_date tries MM/DD/YYYY before DD/MM/YYYY, so slash-formatted dates with day <= 12 would be swapped. Not seen in the user's real files so far.
+
+## 2026-06 — Top 20 SKU YoY comparison (Dashboard)
+- `components/TopSkuComparison.jsx`, placed below the Top 20 tables: two existing `/dashboard/top-skus?limit=5000` calls (applied range + same range one year earlier, Feb 29 -> Feb 28), ranked on the client by turnover and by units. Shows the union of both years' Top 20 with real off-list ranks/values (user choice), YoY %, and NEW/DROPPED/RETAINED pills. No new API. Tested: iteration_22 (100%).
