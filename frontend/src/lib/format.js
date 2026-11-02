@@ -47,3 +47,17 @@ function hash(s) {
   for (let i = 0; i < s.length; i++) h = (h << 5) - h + s.charCodeAt(i);
   return h;
 }
+
+// "01–31 Oct 2026", "15 Sep – 10 Oct 2026", "20 Dec 2025 – 05 Jan 2026", "15 Oct 2026"; inputs are YYYY-MM-DD.
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const fmtDateRange = (from, to) => {
+  const re = /^\d{4}-\d{2}-\d{2}$/;
+  if (!re.test(from || "") || !re.test(to || "")) return "N/A";
+  const [y1, m1, d1] = from.split("-");
+  const [y2, m2, d2] = to.split("-");
+  const mon = (m) => MON[Number(m) - 1];
+  if (from === to) return `${d1} ${mon(m1)} ${y1}`;
+  if (y1 !== y2) return `${d1} ${mon(m1)} ${y1} – ${d2} ${mon(m2)} ${y2}`;
+  if (m1 !== m2) return `${d1} ${mon(m1)} – ${d2} ${mon(m2)} ${y2}`;
+  return `${d1}–${d2} ${mon(m2)} ${y2}`;
+};

@@ -3,7 +3,7 @@ import PageHeader from "@/components/PageHeader";
 import api, { formatApiError } from "@/lib/api";
 import { toast } from "sonner";
 import { UploadCloud, CheckCircle2, FileText, Loader2, Trash2, Download } from "lucide-react";
-import { fmtDate, fmtNum } from "@/lib/format";
+import { fmtDate, fmtDateRange, fmtNum } from "@/lib/format";
 
 function Dropzone({ label, hint, endpoint, accept, testId, sourceOptions, onDone }) {
   const inputRef = useRef(null);
@@ -261,13 +261,14 @@ export default function Uploads() {
           ) : (
             <table className="dense w-full" data-testid="upload-history">
               <thead>
-                <tr><th>When</th><th>File</th><th>Source</th><th className="text-right">Rows</th><th className="text-right">New</th><th className="text-right">Updated</th><th className="text-right w-20">Download</th><th className="text-right w-16">Undo</th></tr>
+                <tr><th>When</th><th>File</th><th>Date Range</th><th>Source</th><th className="text-right">Rows</th><th className="text-right">New</th><th className="text-right">Updated</th><th className="text-right w-20">Download</th><th className="text-right w-16">Undo</th></tr>
               </thead>
               <tbody>
                 {history.map((h, i) => (
                   <tr key={h.id || i} data-testid={`upload-row-${h.id || i}`}>
                     <td className="font-mono-num text-[#5E636E]">{fmtDate(h.uploaded_at)}</td>
                     <td className="truncate max-w-[320px]" title={h.filename}>{h.filename}</td>
+                    <td className="font-mono-num text-[#5E636E] whitespace-nowrap" data-testid={`upload-date-range-${h.id}`}>{fmtDateRange(h.order_date_min, h.order_date_max)}</td>
                     <td><span className="pill">{h.source}</span></td>
                     <td className="text-right font-mono-num">{fmtNum(h.rows_total)}</td>
                     <td className="text-right font-mono-num text-[#00A859]">+{fmtNum(h.inserted)}</td>

@@ -100,6 +100,9 @@ async def on_startup():
 
     await get_rates()
 
+    import asyncio
+    asyncio.create_task(uploads.backfill_upload_date_ranges())
+
     # Auto-renormalize marketplaces on startup so any legacy/un-normalized rows are merged
     # into their canonical labels. Idempotent: no-op if everything is already canonical.
     try:

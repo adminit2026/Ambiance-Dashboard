@@ -21,6 +21,33 @@ from core import (
 
 router = APIRouter()
 
+PARSERS = {
+    "channelengine": lambda c, f: parse_channelengine(c),
+    "beezup": lambda c, f: parse_beezup(c),
+    "amazon_edit": lambda c, f: parse_amazon_edit_line_items(c),
+    "ambiance_web": lambda c, f: parse_ambiance_web(c, f),
+    "amazon_po": lambda c, f: parse_amazon_po(c),
+}
+
+
+def order_date_range(rows) -> Dict[str, Any]:
+    dates = [r["order_date"].isoformat()[:10] for r in rows if r.get("order_date")]
+    return {"order_date_min": min(dates) if dates else None, "order_date_max": max(dates) if dates else None}
+
+
+async def backfill_upload_date_ranges():
+    """One-off: compute order date ranges for uploads saved before this field existed."""
+    async for d in db.uploads.find({"order_date_min": {"$exists": False}}, {"source": 1, "filename": 1, "file_data_b64": 1}):
+        rng = {"order_date_min": None, "order_date_max": None}
+        parser = PARSERS.get(d.get("source"))
+        if parser and d.get("file_data_b64"):
+            try:
+                rng = order_date_range(parser(base64.b64decode(d["file_data_b64"]), d.get("filename") or ""))
+            except Exception:
+                logger.exception("Date range backfill failed for upload %s", d["_id"])
+        await db.uploads.update_one({"_id": d["_id"]}, {"$set": rng})
+
+
 
 @router.post("/uploads/orders")
 async def upload_orders(file: UploadFile = File(...), source: str = Form("auto"), user=Depends(require_admin)):
@@ -101,6 +128,7 @@ async def upload_orders(file: UploadFile = File(...), source: str = Form("auto")
     await db.uploads.insert_one({
         "filename": filename,
         "source": source,
+        **order_date_range(rows),
         "rows_total": len(rows),
         "inserted": inserted,
         "updated": updated,
