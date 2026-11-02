@@ -37,7 +37,7 @@ def order_date_range(rows) -> Dict[str, Any]:
 
 async def backfill_upload_date_ranges():
     """One-off: compute order date ranges for uploads saved before this field existed."""
-    async for d in db.uploads.find({"order_date_min": {"$exists": False}}, {"source": 1, "filename": 1, "file_data_b64": 1}):
+    async for d in db.uploads.find({"order_date_min": {"$exists": False}, "target_collection": {"$nin": ["costs", "sku_mappings"]}}, {"source": 1, "filename": 1, "file_data_b64": 1}):
         rng = {"order_date_min": None, "order_date_max": None}
         parser = PARSERS.get(d.get("source"))
         if parser and d.get("file_data_b64"):

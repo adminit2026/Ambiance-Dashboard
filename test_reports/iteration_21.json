@@ -1,0 +1,27 @@
+{
+  "summary": "Tested Upload History 'Date Range' feature (backend + UI). Uploads via channelengine CSV (explicit + auto-detect), beezup XLSX, ambiance_web XLSX, amazon_edit XLSX all persist order_date_min/max (YYYY-MM-DD) and GET /api/uploads/history returns them (no file bytes leaked). No-valid-date file -> null. Backfill via routes.uploads.backfill_upload_date_ranges(): doc with stored file populated correctly; doc without file -> null; doc with corrupt file -> null (exception logged, no crash). Cost uploads -> null/N/A. UI /uploads: header order When|File|Date Range|Source|..., all 4 formats rendered exactly ('01–31 Oct 2026', '15 Sep – 10 Oct 2026', '15 Oct 2026', '20 Dec 2025 – ...'), N/A for costs/no-file/no-date rows. Download (UI + API byte-equal) and Undo (UI confirm + API) work; table layout intact. One FAILURE found, caused by a pre-existing parser bug: Ambiance Web DD/MM/YYYY dates with day<=12 are parsed as MM/DD (e.g. '05/01/2026' -> 2026-05-01), so the Date Range (and the stored order dates themselves) are wrong. All test data cleaned up (DB back to 0 orders, 2 cost uploads).",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/uploads/orders (ambiance_web) / core.parse_date", "issue": "parse_date tries '%m/%d/%Y' before '%d/%m/%Y', so French Prestashop dates like '05/01/2026' (5 Jan) become 2026-05-01. Ambiguous dates (day<=12) get day and month swapped in order_date_iso AND in the new order_date_max. Seen in the test: '20/12/2025' + '05/01/2026' -> range '20 Dec 2025 – 01 May 2026'. This bug existed before this feature, but it makes the new column wrong for Ambiance Web files.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "order_date_range", "issue": "It uses the UTC date (isoformat()[:10]). An order with a timezone offset, e.g. '2026-10-01T00:30:00+02:00', ends up as 30 Sep. This is an edge case; consider whether the local date is what users expect."},
+      {"endpoint": "backfill_upload_date_ranges", "issue": "New cost and sku_mapping uploads are saved without the order_date_min key, so every startup scans them again and sets them to null. It is harmless but redundant; consider adding order_date_min/max: None when those docs are inserted."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_iteration21_date_range.py", "/app/backend/tests/cleanup_i21.py", "/app/test_reports/pytest/pytest_iter21.xml"],
+  "action_items": [
+    "Fix core.parse_date so Ambiance Web dates parse as DD/MM/YYYY. Either do DD/MM parsing inside parse_ambiance_web, or put '%d/%m/%Y' (and '%d/%m/%Y %H:%M:%S') ahead of the US formats for that parser. Then re-run the backfill for ambiance_web uploads, e.g. by unsetting order_date_min on them, and re-check stored orders."
+  ],
+  "critical_code_review_comments": [
+    "upload_orders duplicates the PARSERS dispatch with an if/elif chain; it could call PARSERS[source] and then apply_asin_mapping for the amazon sources.",
+    "The backfill runs as a fire-and-forget create_task. That is fine, but exceptions outside the per-doc try (e.g. a DB error) are swallowed silently."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration21_date_range.py", "/app/backend/tests/cleanup_i21.py"],
+  "success_rate": {"backend": "89% (8/9; the 1 failure is the pre-existing DD/MM parse bug)", "frontend": "100%"},
+  "seed_data_creation": "TEST_I21_* uploads/orders were created and then fully removed with Undo plus cleanup_i21.py. The DB is back to 0 orders and 2 cost uploads.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with KEEP_I21=1 to keep the uploads for UI checks, then run `python tests/cleanup_i21.py`. Without KEEP_I21, the module fixture cleans up itself. The diff_year case (ambiance_web) will pass once the DD/MM parse fix lands."
+}

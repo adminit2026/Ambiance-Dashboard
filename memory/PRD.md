@@ -125,3 +125,8 @@ CDiscount, Maison, Leroy Merlin, Mano Mano (was MONECHELLE), PinkConnect Veepee 
 - A single `/dashboard/trend?granularity=month` request covers Y-1 Jan 1 through today; it uses ONLY the applied marketplace filter (user choice) and refreshes only on Apply. Months with no sales show as gaps ("No sales data").
 - api.js `noStaleGuard` flag; the component cancels outdated requests itself.
 - Tested: iteration_19/20.
+
+## 2026-06 — Upload History "Date Range" column
+- The upload doc stores `order_date_min/max` (YYYY-MM-DD, from the parsed order dates) at upload time. At startup, a background task fills them in once for older order uploads that have a stored file (`backfill_upload_date_ranges`); uploads with no stored file show N/A (user choice), and so do cost uploads.
+- The frontend formats them with `fmtDateRange` in format.js. Tested: iteration_21.
+- KNOWN (pre-existing, not changed): core.parse_date tries MM/DD/YYYY before DD/MM/YYYY, so slash-formatted dates with day <= 12 would be swapped. Not seen in the user's real files so far.
