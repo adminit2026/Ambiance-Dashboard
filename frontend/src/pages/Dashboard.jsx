@@ -3,6 +3,7 @@ import PageHeader from "@/components/PageHeader";
 import FiltersBar, { useFilters } from "@/components/FiltersBar";
 import KpiCard from "@/components/KpiCard";
 import { MonthlyEvolution } from "@/components/MonthlyEvolution";
+import { TopSkuComparison } from "@/components/TopSkuComparison";
 import api from "@/lib/api";
 import { fmtEur, fmtNum, fmtPct, colorFor } from "@/lib/format";
 import {
@@ -170,6 +171,7 @@ export default function Dashboard() {
           formatter={fmtNum}
         />
       </section>
+      <TopSkuComparison params={params} />
       <MonthlyEvolution marketplaces={filters.marketplaces} />
     </div>
   );
