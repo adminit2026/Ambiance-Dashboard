@@ -103,6 +103,7 @@ async def on_startup():
     import asyncio
     async def _date_migrations():
         await uploads.fix_dayfirst_dates()
+        await uploads.fix_amazon_model_number_skus()
         await uploads.backfill_upload_date_ranges()
     asyncio.create_task(_date_migrations())
 

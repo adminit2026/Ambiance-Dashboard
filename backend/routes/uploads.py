@@ -73,6 +73,26 @@ async def fix_dayfirst_dates():
     logger.info("Day-first date fix: %s orders corrected", fixed)
 
 
+async def fix_amazon_model_number_skus():
+    """One-off: re-read stored Amazon files so orders use the file's Model Number as SKU (mapping only when it's empty)."""
+    if await db.migrations.find_one({"_id": "amazon_model_number_v1"}):
+        return
+    fixed = 0
+    async for d in db.uploads.find({"source": {"$in": ["amazon_edit", "amazon_po"]}, "file_data_b64": {"$exists": True}}, {"source": 1, "filename": 1, "file_data_b64": 1}):
+        try:
+            rows = PARSERS[d["source"]](base64.b64decode(d["file_data_b64"]), d.get("filename") or "")
+        except Exception:
+            logger.exception("Model Number SKU fix failed for upload %s", d["_id"])
+            continue
+        for r in rows:
+            if r.get("model_number"):
+                res = await db.orders.update_one({"line_key": r["line_key"]}, {"$set": {"sku": r["model_number"], "model_number": r["model_number"]}})
+                fixed += res.modified_count
+    remapped = await remap_amazon_orders()
+    await db.migrations.insert_one({"_id": "amazon_model_number_v1", "orders_fixed": fixed, "orders_remapped": remapped, "at": datetime.now(timezone.utc).isoformat()})
+    logger.info("Amazon Model Number SKU fix: %s orders corrected, %s remapped", fixed, remapped)
+
+
 
 @router.post("/uploads/orders")
 async def upload_orders(file: UploadFile = File(...), source: str = Form("auto"), user=Depends(require_admin)):

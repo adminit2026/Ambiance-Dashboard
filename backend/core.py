@@ -551,7 +551,7 @@ def parse_amazon_po(content: bytes) -> List[dict]:
 
     for _, r in df.iterrows():
         po = s(r.get("PO"))
-        merchant_sku = s(r.get("Merchant SKU"))
+        merchant_sku = s(r.get("Merchant SKU")) or s(r.get("Model Number")) or s(r.get("Model number"))
         asin = s(r.get("ASIN"))
         ean = s(r.get("External ID"))  # Amazon PO EAN column
         sku = merchant_sku or asin
@@ -577,6 +577,7 @@ def parse_amazon_po(content: bytes) -> List[dict]:
             "line_key": f"{po}::{asin}",
             "sku": sku,
             "asin": asin,
+            "model_number": merchant_sku,
             "ean": ean,
             "product_name": product_name,
             "quantity": qty,
@@ -626,7 +627,7 @@ def parse_amazon_edit_line_items(content: bytes) -> List[dict]:
         po = s(r.get("PO"))
         asin = s(r.get("ASIN"))
         ean = s(r.get("External ID"))  # Amazon PO EAN column
-        merchant_sku = s(r.get("Model Number"))
+        merchant_sku = s(r.get("Model Number")) or s(r.get("Model number")) or s(r.get("Merchant SKU"))
         sku = merchant_sku or asin
         if not po or not sku or sku.lower() in ("nan", "none"):
             continue
@@ -650,6 +651,7 @@ def parse_amazon_edit_line_items(content: bytes) -> List[dict]:
             "line_key": f"{po}::{asin}",  # SAME line_key as parse_amazon_po so re-uploads merge
             "sku": sku,
             "asin": asin,
+            "model_number": merchant_sku,
             "ean": ean,
             "product_name": product_name,
             "quantity": qty,
@@ -827,7 +829,7 @@ def parse_ambiance_web(content: bytes, filename: str = "") -> List[dict]:
 async def apply_asin_mapping(rows: List[dict]) -> List[dict]:
     needed = set()
     for r in rows:
-        if r.get("source") == "amazon_po" and r.get("asin"):
+        if r.get("source") == "amazon_po" and r.get("asin") and not r.get("model_number"):
             needed.add(("Amazon Vendor", r["asin"]))
         elif r.get("source") == "beezup" and r.get("marketplace") == "Leroy Merlin" and r.get("sku"):
             needed.add(("Leroy Merlin", str(r["sku"])))
@@ -843,7 +845,7 @@ async def apply_asin_mapping(rows: List[dict]) -> List[dict]:
         async for am in db.asin_mappings.find({"asin": {"$in": asins_to_check}}):
             mappings[("Amazon Vendor", am["asin"])] = am["merchant_sku"]
     for r in rows:
-        if r.get("source") == "amazon_po" and r.get("asin"):
+        if r.get("source") == "amazon_po" and r.get("asin") and not r.get("model_number"):
             ms = mappings.get(("Amazon Vendor", r["asin"]))
             if ms:
                 r["sku"] = ms
@@ -1015,7 +1017,7 @@ async def remap_amazon_orders() -> int:
         return 0
     changed = 0
     bulk = []
-    async for o in db.orders.find({"source": "amazon_po"}, {"_id": 1, "asin": 1, "sku": 1}):
+    async for o in db.orders.find({"source": "amazon_po", "model_number": {"$in": [None, ""]}}, {"_id": 1, "asin": 1, "sku": 1}):
         asin = o.get("asin") or o.get("sku")
         new_sku = mappings.get(("Amazon Vendor", asin))
         if not new_sku or new_sku == o.get("sku"):

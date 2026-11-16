@@ -139,3 +139,9 @@ CDiscount, Maison, Leroy Merlin, Mano Mano (was MONECHELLE), PinkConnect Veepee 
 - `parse_date(v, dayfirst=False)`: amazon_edit (Expected date, Window start/end) and ambiance_web now use dayfirst=True; other sources are unchanged.
 - One-off startup migration `fix_dayfirst_dates` (flag `db.migrations._id=dayfirst_dates_v1`) re-reads stored amazon_edit/ambiance_web files and corrects only the date fields of their orders (by line_key), plus the upload's date range. Uploads with no stored file need a re-upload.
 - Verified with the user's file "Amazon_November 7-13, 2026_EditLineItems.xlsx": 31 lines, 3 POs, €930.57, all dated 12 Nov. Test data was removed from preview.
+
+## 2026-11 — Amazon SKU = Model Number (YoY tables showed ASINs)
+- The Amazon parsers (edit line items + PO) take the SKU from Model Number / Merchant SKU (any of the header variants) and store `model_number`. The ASIN mapping is used ONLY when the file has no model number (apply_asin_mapping + remap_amazon_orders). The user rejected EAN matching (Amazon EANs differ from other marketplaces).
+- One-off startup migration `fix_amazon_model_number_skus` (flag `amazon_model_number_v1`) re-reads stored Amazon files and sets sku = model number. Uploads without a stored file must be re-uploaded.
+- TopSkuComparison: a SKU that is still an ASIN shows as red "Unmapped SKU" with the ASIN below.
+- YoY: -100% only appears when current sales are 0 (already the case); NEW/DROPPED = Top 20 membership.

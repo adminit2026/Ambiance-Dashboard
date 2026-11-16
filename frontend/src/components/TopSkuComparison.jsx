@@ -58,7 +58,11 @@ function CompareTable({ testId, title, rows, fmt, unit, curYear, prevLabelYear }
             {rows.length === 0 && <tr><td colSpan={7} className="py-8 text-center text-[#5E636E]">No data</td></tr>}
             {rows.map((r) => (
               <tr key={r.sku} className="border-b border-[#F2F3F5] last:border-b-0">
-                <td className="py-2 pr-2 font-mono text-xs whitespace-nowrap max-w-[260px] truncate" title={r.sku}>{r.sku}</td>
+                <td className="py-2 pr-2 font-mono text-xs whitespace-nowrap max-w-[260px] truncate" title={r.sku}>
+                  {/^B0[A-Z0-9]{8}$/.test(r.sku) ? (
+                    <span data-testid={`cmp-unmapped-${r.sku}`}><span className="text-[#E53935] font-semibold">Unmapped SKU</span><span className="block text-[10px] text-[#5E636E]">ASIN {r.sku}</span></span>
+                  ) : r.sku}
+                </td>
                 <td className="py-2 pr-2 text-right font-mono-num text-[#5E636E]">{r.prev ? r.prev.rank : "—"}</td>
                 <td className="py-2 pr-2 text-right font-mono-num">{r.prev ? fmt(r.prev.value) : "—"}</td>
                 <td className="py-2 pr-2 text-right font-mono-num text-[#5E636E]">{r.cur ? r.cur.rank : "—"}</td>
