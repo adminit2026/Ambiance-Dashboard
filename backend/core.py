@@ -134,7 +134,7 @@ def parse_number(v) -> float:
         return 0.0
 
 
-def parse_date(v) -> Optional[datetime]:
+def parse_date(v, dayfirst: bool = False) -> Optional[datetime]:
     if v is None or (isinstance(v, float) and pd.isna(v)):
         return None
     if isinstance(v, datetime):
@@ -144,16 +144,15 @@ def parse_date(v) -> Optional[datetime]:
     s = str(v).strip()
     if not s:
         return None
+    us = ["%m/%d/%Y %H:%M:%S %z", "%m/%d/%Y %H:%M:%S", "%m/%d/%Y"]
+    eu = ["%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M", "%d/%m/%Y"]
     formats = [
         "%Y-%m-%dT%H:%M:%SZ",
         "%Y-%m-%dT%H:%M:%S.%fZ",
         "%Y-%m-%dT%H:%M:%S%z",
         "%Y-%m-%d %H:%M:%S",
         "%Y-%m-%d",
-        "%m/%d/%Y %H:%M:%S %z",
-        "%m/%d/%Y %H:%M:%S",
-        "%m/%d/%Y",
-        "%d/%m/%Y",
+        *(eu + us if dayfirst else us + eu),
     ]
     for fmt in formats:
         try:
@@ -162,7 +161,7 @@ def parse_date(v) -> Optional[datetime]:
         except ValueError:
             continue
     try:
-        ts = pd.to_datetime(s, utc=True, errors="coerce")
+        ts = pd.to_datetime(s, utc=True, errors="coerce", dayfirst=dayfirst)
         if pd.isna(ts):
             return None
         return ts.to_pydatetime()
@@ -631,9 +630,9 @@ def parse_amazon_edit_line_items(content: bytes) -> List[dict]:
         sku = merchant_sku or asin
         if not po or not sku or sku.lower() in ("nan", "none"):
             continue
-        order_date = parse_date(r.get("Expected date"))
-        delivery_date = parse_date(r.get("Window end"))
-        window_start = parse_date(r.get("Window start"))
+        order_date = parse_date(r.get("Expected date"), dayfirst=True)
+        delivery_date = parse_date(r.get("Window end"), dayfirst=True)
+        window_start = parse_date(r.get("Window start"), dayfirst=True)
         qty_exp = int(parse_number(r.get("Expected Quantity") or 0))
         qty_req = int(parse_number(r.get("Quantity Requested") or 0))
         qty = qty_exp or qty_req
@@ -794,7 +793,7 @@ def parse_ambiance_web(content: bytes, filename: str = "") -> List[dict]:
         if unit_price == 0 and qty > 0 and line_total > 0:
             unit_price = line_total / qty
 
-        order_date = parse_date(row_date)
+        order_date = parse_date(row_date, dayfirst=True)
         product_name = options or s(r.get("Product : Reference stock"))
         ean = s(r.get("Produit : ean"))  # Ambiance Web EAN
 

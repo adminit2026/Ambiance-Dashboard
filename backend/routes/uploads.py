@@ -48,6 +48,31 @@ async def backfill_upload_date_ranges():
         await db.uploads.update_one({"_id": d["_id"]}, {"$set": rng})
 
 
+async def fix_dayfirst_dates():
+    """One-off: re-read stored Amazon line-item / Ambiance Web files and correct DD/MM dates on their orders."""
+    if await db.migrations.find_one({"_id": "dayfirst_dates_v1"}):
+        return
+    fixed = 0
+    async for d in db.uploads.find({"source": {"$in": ["amazon_edit", "ambiance_web"]}, "file_data_b64": {"$exists": True}}, {"source": 1, "filename": 1, "file_data_b64": 1}):
+        try:
+            rows = PARSERS[d["source"]](base64.b64decode(d["file_data_b64"]), d.get("filename") or "")
+        except Exception:
+            logger.exception("Day-first date fix failed for upload %s", d["_id"])
+            continue
+        for r in rows:
+            upd = {}
+            for f in ("order_date", "delivery_date", "window_start_date"):
+                if r.get(f):
+                    upd[f] = r[f]
+                    upd[f"{f}_iso"] = r[f].isoformat()
+            if upd:
+                res = await db.orders.update_one({"line_key": r["line_key"]}, {"$set": upd})
+                fixed += res.modified_count
+        await db.uploads.update_one({"_id": d["_id"]}, {"$set": order_date_range(rows)})
+    await db.migrations.insert_one({"_id": "dayfirst_dates_v1", "orders_fixed": fixed, "at": datetime.now(timezone.utc).isoformat()})
+    logger.info("Day-first date fix: %s orders corrected", fixed)
+
+
 
 @router.post("/uploads/orders")
 async def upload_orders(file: UploadFile = File(...), source: str = Form("auto"), user=Depends(require_admin)):

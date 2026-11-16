@@ -133,3 +133,9 @@ CDiscount, Maison, Leroy Merlin, Mano Mano (was MONECHELLE), PinkConnect Veepee 
 
 ## 2026-06 — Top 20 SKU YoY comparison (Dashboard)
 - `components/TopSkuComparison.jsx`, placed below the Top 20 tables: two existing `/dashboard/top-skus?limit=5000` calls (applied range + same range one year earlier, Feb 29 -> Feb 28), ranked on the client by turnover and by units. Shows the union of both years' Top 20 with real off-list ranks/values (user choice), YoY %, and NEW/DROPPED/RETAINED pills. No new API. Tested: iteration_22 (100%).
+
+## 2026-11 — Fix: Amazon Edit Line Items / Ambiance Web DD/MM dates
+- Cause: `core.parse_date` tried MM/DD first, so "12/11/2026" (12 Nov) was stored as 11 Dec and Amazon sales were missing from the right range.
+- `parse_date(v, dayfirst=False)`: amazon_edit (Expected date, Window start/end) and ambiance_web now use dayfirst=True; other sources are unchanged.
+- One-off startup migration `fix_dayfirst_dates` (flag `db.migrations._id=dayfirst_dates_v1`) re-reads stored amazon_edit/ambiance_web files and corrects only the date fields of their orders (by line_key), plus the upload's date range. Uploads with no stored file need a re-upload.
+- Verified with the user's file "Amazon_November 7-13, 2026_EditLineItems.xlsx": 31 lines, 3 POs, €930.57, all dated 12 Nov. Test data was removed from preview.
