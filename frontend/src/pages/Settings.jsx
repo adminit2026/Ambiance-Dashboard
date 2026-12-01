@@ -4,6 +4,7 @@ import api, { formatApiError } from "@/lib/api";
 import { toast } from "sonner";
 import { fmtDate } from "@/lib/format";
 import { useT } from "@/lib/i18n";
+import { DatabaseBackup } from "@/components/DatabaseBackup";
 import { Trash2, UploadCloud, Loader2, Undo2, Shield, ShieldCheck, AlertTriangle } from "lucide-react";
 
 export default function Settings() {
@@ -573,6 +574,7 @@ export default function Settings() {
           </div>
         </div>
       </section>
+      <DatabaseBackup />
     </div>
   );
 }

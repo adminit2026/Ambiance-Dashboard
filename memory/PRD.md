@@ -145,3 +145,8 @@ CDiscount, Maison, Leroy Merlin, Mano Mano (was MONECHELLE), PinkConnect Veepee 
 - One-off startup migration `fix_amazon_model_number_skus` (flag `amazon_model_number_v1`) re-reads stored Amazon files and sets sku = model number. Uploads without a stored file must be re-uploaded.
 - TopSkuComparison: a SKU that is still an ASIN shows as red "Unmapped SKU" with the ASIN below.
 - YoY: -100% only appears when current sales are 0 (already the case); NEW/DROPPED = Top 20 membership.
+
+## 2026-12 — Full database export / import (Settings → Backup, admin only)
+- `routes/backup.py`: GET /api/admin/db-export streams a gzip of JSON lines `{"c": collection, "d": extended-JSON doc}` covering every collection except users/login_attempts/password_reset_tokens (original upload files included).
+- POST /api/admin/db-import/chunk (5MB chunks, confirm=REPLACE) checks the whole file first, then replaces each collection found in it (users are never touched) in a background task. Poll GET /api/admin/db-import/status/{id}.
+- UI: `components/DatabaseBackup.jsx` at the bottom of Settings. Round-trip tested in preview (all counts, ObjectId types and indexes preserved; invalid files rejected without changing data).

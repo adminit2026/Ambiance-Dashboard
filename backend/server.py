@@ -15,7 +15,7 @@ from core import (
     hash_password, verify_password,
     get_rates, channel_to_marketplace, refine_marketplace,
 )
-from routes import auth, uploads, costs, dashboard, orders, library
+from routes import auth, uploads, costs, dashboard, orders, library, backup
 
 app = FastAPI(title="Ambiance Analytics Hub")
 api = APIRouter(prefix="/api")
@@ -27,6 +27,7 @@ api.include_router(costs.router)
 api.include_router(dashboard.router)
 api.include_router(orders.router)
 api.include_router(library.router)
+api.include_router(backup.router)
 
 
 @api.get("/")
